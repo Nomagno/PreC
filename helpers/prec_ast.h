@@ -187,6 +187,7 @@ struct Initializer {
 };
 
 enum TypeSort {
+    Self='S',
     Qualifier='q',
     Reference='r',
     FunPointer='f',

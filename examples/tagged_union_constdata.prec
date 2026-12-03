@@ -2,7 +2,7 @@ type t_union Animal = {
     i32 dog;
     f32 cat;
 } constdata {
-    f32 (&)(t_union Animal & self, t_union Animal & other) add = ${
+    f32 (&)(Self& self, Self& other) add = ${
         mut f32 retval = 0.0;
 
         switch(self->tag) {

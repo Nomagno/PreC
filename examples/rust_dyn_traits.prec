@@ -71,7 +71,7 @@ c_include "stdio.h"
 MAKE_TRAIT(Animal);
 
 #define ANIMAL_DEFAULT_GETAGE(_type) \
-    i32 (&)(_type & self) getAge = ${ return self->age; }
+    i32 (&)(Self& self) getAge = ${ return self->age; }
 
 /*Animal provides a default implementation of getAge*/
 #define IMPL_TRAIT_ANIMAL(_type) ANIMAL_DEFAULT_GETAGE(_type); IMPL_TRAIT(Animal, _type)
@@ -81,9 +81,9 @@ MAKE_TRAIT(Animal);
 type Dog = {
     i32 age;
 } constdata {
-    void (&)(Dog & self) speak = ${ printf("Woof\n"); };
+    void (&)(Self& self) speak = ${ printf("Woof\n"); };
     /*Override implementation of getAge*/
-    i32 (&)(Dog & self) getAge = ${ return self->age*2; };
+    i32 (&)(Self& self) getAge = ${ return self->age*2; };
     IMPL_TRAIT_ANIMAL(Dog);
 };
 
@@ -91,7 +91,7 @@ type Dog = {
 type Cat = {
     i32 age;
 } constdata {
-    void (&)(Cat & self) speak = ${ printf("Meow\n"); };
+    void (&)(Self& self) speak = ${ printf("Meow\n"); };
     /*Default implementation of getAge*/
     IMPL_TRAIT_ANIMAL(Cat);
 };

@@ -178,6 +178,7 @@ void destroy_buffer_list(struct BufferList *list) {
 }
 
 bool dry_run = false;
+struct Type *enclosing_base_type = NULL;
 
 bool freeform;
 
@@ -300,7 +301,55 @@ bool isBaseType(enum TypeSort x) {
         || x == iptr
         || x == Bool
         || x == Void
+        || x == Self
         ;
+}
+
+struct Type *getBaseType(struct Type *x) { 
+    if (x == NULL)
+        return NULL;
+
+    if (isBaseType(x->tag))
+        return x;
+
+    switch(x->tag) {
+        case Qualifier:
+            return getBaseType(x->qualifier.t);
+        case Reference:
+            return getBaseType(x->reference);
+        case Array:
+            return getBaseType(x->array.t);
+        case FunPointer:
+            return NULL;
+        case TypeofExpr:
+        case TypeofType:
+        case Struct:
+        case Tuple:
+        case Union:
+        case TUnion:
+        case Enum:
+        case CType:
+        case f64:
+        case f32:
+        case i64:
+        case u64:
+        case i32:
+        case u32:
+        case i16:
+        case u16:
+        case i8:
+        case u8:
+        case iptr:
+        case uptr:
+        case Void:
+        case Bool:
+        case Self:
+        default:
+            assert(!"Default or base type in getBaseType reached when it should not happen");
+            return NULL;
+    }
+
+    return NULL;
 }
 
 char *t_str_type(struct Type *x, char *identifier, bool fun_pointer_dereferenced);
@@ -520,7 +569,10 @@ void dispatch_qualifiers(struct TypeBuffer *type_buffer, enum TypeSort tag, bool
 }
 
 char *type_id(struct Type *x) {
+    assert(x != NULL);
     switch(x->tag) {
+        case Self:
+            return type_id(enclosing_base_type);
         case TypeofType:
         case TypeofExpr:
             assert(!"Typeof not supported for tuples for now");
@@ -836,6 +888,15 @@ void dispatch_constdata(char *type_name, struct DeclarationList *data, bool new_
 void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
     switch (x->tag) {
     // Compound types: qualifiers, references, function pointers, arrays
+    case Self:
+        if (enclosing_base_type == NULL) {
+            fprintf(stderr, "%s:%d:%d: Compiler error: Self type without an enclosing type\n",
+                    FILENAME_GRACEFUL, x->source_line, 1);
+            exit(1);
+        }
+        *x = *enclosing_base_type;
+        t_internal_type(x, type_buffer); 
+        break;
     case Qualifier:
         if (x->qualifier.t->tag == Array) {
             // arrays can't have qualifiers in C, instead apply them to the
@@ -2225,6 +2286,8 @@ bool is_const_sized_type(struct Type *x) {
         assert(!"NULL argument to is_const_sized_type");
 
     switch (x->tag) {
+    case Self:
+        return is_const_sized_type(enclosing_base_type);
     case Qualifier:
         return is_const_sized_type(x->qualifier.t);
     case Array:
@@ -2258,7 +2321,6 @@ bool is_const_sized_type(struct Type *x) {
     case Union:
     case Tuple:
     case Enum:
-        return true;
     case TypeofExpr:
         return true;
     case TypeofType:
@@ -2468,10 +2530,32 @@ void dispatch_constdata(char *type_name, struct DeclarationList *data, bool new_
     }
 }
 
+struct Type *getTypeFromTypeDefinition(struct TypeDefinition *tdef) {
+    switch (tdef->tag) {
+    case NewStruct:
+        return DUP_T(Type, Struct, .user_defined_type.tag_name = tdef->struct_or_union_def.name, .source_line = tdef->source_line);
+    case NewUnion:
+        return DUP_T(Type, Union, .user_defined_type.tag_name = tdef->struct_or_union_def.name, .source_line = tdef->source_line);
+    case NewTUnion:
+        return DUP_T(Type, TUnion, .user_defined_type.tag_name = tdef->struct_or_union_def.name, .source_line = tdef->source_line);
+    case NewEnum:
+        return DUP_T(Type, Enum, .user_defined_type.tag_name = tdef->enum_def.name, .source_line = tdef->source_line);
+    default:
+        assert(!"Unknown type definition type");
+        return NULL;
+    }
+}
+
 void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
     set_src(tdef->source_line);
 
     char *tunion_tags = NULL;
+
+    struct Type *saved_enclosing_base_type = enclosing_base_type;
+    struct Type *base_type = getTypeFromTypeDefinition(tdef);
+    if (base_type) {
+        enclosing_base_type = base_type;
+    }
 
     switch(tdef->tag) {
     case NewStruct:
@@ -2632,6 +2716,8 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
             }
         }
     }
+
+    enclosing_base_type = saved_enclosing_base_type;
 }
 
 /*freeform: no newlines and no indents*/
@@ -2656,6 +2742,17 @@ void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
 
     struct VarList *node = decl->vars;
     REWIND_LIST(node);
+
+    struct Type *saved_enclosing_base_type = enclosing_base_type;
+    struct Type *base_type = getBaseType(decl->type);
+    if (base_type && base_type->tag == Self) {
+        *base_type = *enclosing_base_type;
+    } else if (base_type && enclosing_base_type == NULL) {
+        // Why does the enclosing base type have to be NULL?
+        // So that a declaration can not override a type declaration for the purposes of Self
+        // However, a declaration CAN override another declaration.
+        enclosing_base_type = base_type;
+    }
 
     while (node != NULL) {
         if (strcmp(node->decl->name, "__impl__") == 0) {
@@ -2775,6 +2872,8 @@ void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
         }
         node = node->next;
     }
+
+    enclosing_base_type = saved_enclosing_base_type;
 }
 
 char *concat(const char *x, const char *y) {
@@ -3634,6 +3733,7 @@ void transpile(struct TopLevel *top) {
             RESET_TRANSLATION_DATA();
 
             set_src(top_level_list->tdef->source_line);
+            
             t_typedefinition(top_level_list->tdef, true /*top_level*/);
             print_buffer_list(buffer_list);
             destroy_buffer_list(buffer_list);

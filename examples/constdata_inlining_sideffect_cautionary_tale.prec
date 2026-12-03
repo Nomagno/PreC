@@ -4,9 +4,9 @@ type struct A = {
   i32 x;
 } constdata {
   i32 k = 8;
-  struct A (&)(void) new = ${
+  Self (&)(void) new = ${
     a = 1;
-    return <struct A>{99};
+    return <>{99};
   };
 };
 

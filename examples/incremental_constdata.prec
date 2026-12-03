@@ -8,7 +8,7 @@ type struct Vec2 = {
 
 i32 (&)(void) main = ${
     struct Vec2 var;
-    struct Vec2 constdata { i32 k = 6; struct Vec2 new = {5, 7}; } __impl__;
+    struct Vec2 constdata { i32 k = 6; Self new = {5, 7}; } __impl__;
     i32 b = var.k;
 };
 

@@ -4,9 +4,9 @@ c_include "stdio.h"
 
 type struct A = {
     i32 x;
-    struct A mut & (&)(struct A mut & self, i32 val) add_dynamic;
+    Self mut& (&)(Self mut& self, i32 val) add_dynamic;
 } constdata {
-    struct A mut & (&)(struct A mut & self, i32 val) add = ${
+    Self mut& (&)(Self mut& self, i32 val) add = ${
         self->x += val;
         return self;
     };

@@ -4,13 +4,13 @@ type struct Vec2 = {
     u32 x;
     u32 y;
 } constdata {
-    struct Vec2 (&)(struct Vec2& self, struct Vec2& other, u32 (&)(u32 a, u32 b) op) perComponent = ${
-        return <struct Vec2>{
+    Self (&)(Self& self, Self& other, u32 (&)(u32 a, u32 b) op) perComponent = ${
+        return <>{
             op(self.x, other.x),
             op(self.y, other.y),
         };
     };
-    void (&)(struct Vec2& self) print = ${
+    void (&)(Self& self) print = ${
         printf("(%d, %d)", self.x, self.y);
     };
 };

@@ -138,7 +138,7 @@
 %token AND_OP OR_OP
 
 %token INLINE EXTERN STATIC RESTRICT MUT VOLATILE
-%token BOOL UPTR IPTR U8 I8 U16 I16 U32 I32 U64 I64 F32 F64 VOID
+%token BOOL UPTR IPTR U8 I8 U16 I16 U32 I32 U64 I64 F32 F64 VOID SELF
 %token EXTRACT STRUCT UNION T_UNION ENUM CONSTDATA UNIQUE LOCAL
 %token ELLIPSIS
 %token C_INCLUDE C_DEFINE
@@ -474,6 +474,8 @@ type_qualifier
 base_type
 	: VOID
 	    { $$ = DUP_T(Type, Void); }
+	| SELF
+	    { $$ = DUP_T(Type, Self); }
 	| BOOL
 	    { $$ = DUP_T(Type, Bool); }
 	| UPTR

@@ -7,7 +7,7 @@ type struct MyDataType = {
     // optimized out into mangled static const global variables.
     // They do not affect the space taken up by the data type
     i32 y = 5;
-    void (&)(struct MyDataType mut & self, i32 arg) add = ${
+    void (&)(Self mut & self, i32 arg) add = ${
         self->x += self->y + arg;
     };
 };
