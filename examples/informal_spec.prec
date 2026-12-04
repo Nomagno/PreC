@@ -134,8 +134,8 @@
 // TODO: make constdata functions that take local types work (requires completing the above tupleof and typeof TODO)
 // - The 'Self' type keyword can be used to refer to the enclosing type, but the rules are a bit convoluted at the moment:
 // - If Self is used within the constdata section of a type, it refers to the enclosing type being defined
-// - If Self is used within a variable initializer, it refers to the base type of the variable, *unless* a previous enclosing type already existed.
-//       A function pointer is not capable of changing the meaning of the Self keyword in any case.
+// - If Self is used within a variable initializer, it refers to the base type of the variable.
+//       However, a function pointer is not capable of changing the meaning of the Self keyword in any case.
 
 // - operators are now overloading-free:
 //      | -> BOR

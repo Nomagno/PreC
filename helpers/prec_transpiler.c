@@ -1782,6 +1782,9 @@ struct Type *t_expr(struct Expr *x, struct Type *expected_type, bool inline_when
         t_expr(x->ternary.if_false, expected_type);
         break;
     case Cast:
+        if (dry_run)
+            t_str_type(x->cast.type, NULL, false); // just for the side effects
+
         p("(");
         p("("); p("%s", t_str_type(x->cast.type, NULL, false)); p(")");
         t_expr(x->cast.e, NULL);
@@ -1803,8 +1806,15 @@ struct Type *t_expr(struct Expr *x, struct Type *expected_type, bool inline_when
                             FILENAME_GRACEFUL, x->source_line, 1);
                     exit(1);
                 }
+
+                if (dry_run)
+                    t_str_type(expected_type, NULL, false); // just for the side effects
+
                 p("%s", t_str_type(expected_type, NULL, false));
         } else {
+            if (dry_run)
+                t_str_type(x->compound_literal.type, NULL, false); // just for the side effects
+
             p("%s", t_str_type(x->compound_literal.type, NULL, false));
         }
         p(")");
@@ -2747,10 +2757,7 @@ void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
     struct Type *base_type = getBaseType(decl->type);
     if (base_type && base_type->tag == Self) {
         *base_type = *enclosing_base_type;
-    } else if (base_type && enclosing_base_type == NULL) {
-        // Why does the enclosing base type have to be NULL?
-        // So that a declaration can not override a type declaration for the purposes of Self
-        // However, a declaration CAN override another declaration.
+    } else if (base_type) {
         enclosing_base_type = base_type;
     }
 

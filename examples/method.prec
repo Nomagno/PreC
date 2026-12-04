@@ -1,11 +1,14 @@
 c_include "stdio.h"
 
+#define DEFAULT <Self>{0}.Default
+
 type struct MyDataType = {
     i32 x;
 } constdata {
     // Everything in this section is basically 'constexpr members', meaning they are
     // optimized out into mangled static const global variables.
     // They do not affect the space taken up by the data type
+    Self Default = {9};
     i32 y = 5;
     void (&)(Self mut & self, i32 arg) add = ${
         self->x += self->y + arg;
@@ -13,7 +16,7 @@ type struct MyDataType = {
 };
 
 i32 (&)(void) main = ${
-    mut struct MyDataType data = { 9 };
+    mut struct MyDataType data = DEFAULT;
     struct MyDataType mut & datptr = &data;
 
     printf("%d\n", datptr->x); // 9
