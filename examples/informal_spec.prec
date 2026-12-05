@@ -13,7 +13,7 @@
 //    - function literals <type> ${ ... }
 //    - Inferred-type compound literals <>{...}  <>${...}
 
-// Supported if the underlying compiler supports it: static compound literals <static i32>{4}
+// Supported if the underlying compiler supports it: static compound literals static<i32>{4}
 
 // Second order macros (but be warned, you lose the enhanced type system when you use them):
 // #define ADDER(F, X) c_define F(A): A+X
