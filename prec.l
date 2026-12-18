@@ -119,6 +119,7 @@ int real_line_number = -1;
 "f64"			{ count(); return(F64); }
 "void"			{ count(); return(VOID); }
 "Self"			{ count(); return(SELF); }
+"VarType"		{ count(); return(VARTYPE); }
 
 {L}({L}|{D})*		{ count(); yylval.identifier=strdup(yytext); return(IDENTIFIER); }
 

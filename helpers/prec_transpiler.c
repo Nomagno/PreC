@@ -178,7 +178,8 @@ void destroy_buffer_list(struct BufferList *list) {
 }
 
 bool dry_run = false;
-struct Type *enclosing_base_type = NULL;
+struct Type *enclosing_constdata_type = NULL;
+struct Type *enclosing_var_type = NULL;
 
 bool freeform;
 
@@ -302,6 +303,7 @@ bool isBaseType(enum TypeSort x) {
         || x == Bool
         || x == Void
         || x == Self
+        || x == VarType
         ;
 }
 
@@ -344,6 +346,7 @@ struct Type *getBaseType(struct Type *x) {
         case Void:
         case Bool:
         case Self:
+        case VarType:
         default:
             assert(!"Default or base type in getBaseType reached when it should not happen");
             return NULL;
@@ -572,7 +575,9 @@ char *type_id(struct Type *x) {
     assert(x != NULL);
     switch(x->tag) {
         case Self:
-            return type_id(enclosing_base_type);
+            return type_id(enclosing_constdata_type);
+        case VarType:
+            return type_id(enclosing_var_type);
         case TypeofType:
         case TypeofExpr:
             assert(!"Typeof not supported for tuples for now");
@@ -889,12 +894,21 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
     switch (x->tag) {
     // Compound types: qualifiers, references, function pointers, arrays
     case Self:
-        if (enclosing_base_type == NULL) {
+        if (enclosing_constdata_type == NULL) {
             fprintf(stderr, "%s:%d:%d: Compiler error: Self type without an enclosing type\n",
                     FILENAME_GRACEFUL, x->source_line, 1);
             exit(1);
         }
-        *x = *enclosing_base_type;
+        *x = *enclosing_constdata_type;
+        t_internal_type(x, type_buffer); 
+        break;
+    case VarType:
+        if (enclosing_var_type == NULL) {
+            fprintf(stderr, "%s:%d:%d: Compiler error: VarType type without an enclosing type\n",
+                    FILENAME_GRACEFUL, x->source_line, 1);
+            exit(1);
+        }
+        *x = *enclosing_var_type;
         t_internal_type(x, type_buffer); 
         break;
     case Qualifier:
@@ -2297,7 +2311,9 @@ bool is_const_sized_type(struct Type *x) {
 
     switch (x->tag) {
     case Self:
-        return is_const_sized_type(enclosing_base_type);
+        return is_const_sized_type(enclosing_constdata_type);
+    case VarType:
+        return is_const_sized_type(enclosing_var_type);
     case Qualifier:
         return is_const_sized_type(x->qualifier.t);
     case Array:
@@ -2561,10 +2577,10 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
 
     char *tunion_tags = NULL;
 
-    struct Type *saved_enclosing_base_type = enclosing_base_type;
+    struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
     struct Type *base_type = getTypeFromTypeDefinition(tdef);
     if (base_type) {
-        enclosing_base_type = base_type;
+        enclosing_constdata_type = base_type;
     }
 
     switch(tdef->tag) {
@@ -2727,7 +2743,7 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
         }
     }
 
-    enclosing_base_type = saved_enclosing_base_type;
+    enclosing_constdata_type = saved_enclosing_constdata_type;
 }
 
 /*freeform: no newlines and no indents*/
@@ -2753,12 +2769,14 @@ void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
     struct VarList *node = decl->vars;
     REWIND_LIST(node);
 
-    struct Type *saved_enclosing_base_type = enclosing_base_type;
+    struct Type *saved_enclosing_var_type = enclosing_var_type;
     struct Type *base_type = getBaseType(decl->type);
     if (base_type && base_type->tag == Self) {
-        *base_type = *enclosing_base_type;
+        *base_type = *enclosing_constdata_type;
+    } else if (base_type && base_type->tag == VarType) {
+        *base_type = *enclosing_var_type;
     } else if (base_type) {
-        enclosing_base_type = base_type;
+        enclosing_var_type = base_type;
     }
 
     while (node != NULL) {
@@ -2880,7 +2898,7 @@ void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
         node = node->next;
     }
 
-    enclosing_base_type = saved_enclosing_base_type;
+    enclosing_var_type = saved_enclosing_var_type;
 }
 
 char *concat(const char *x, const char *y) {

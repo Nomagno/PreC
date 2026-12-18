@@ -1,6 +1,6 @@
 c_include "stdio.h"
 
-#define DEFAULT <Self>{0}.Default
+#define DEFAULT <VarType>{0}.Default
 
 type struct MyDataType = {
     i32 x;
