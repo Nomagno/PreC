@@ -3367,6 +3367,18 @@ void t_statement(struct Statement *stat) {
                 set_src(stat->source_line);
                 if (loop_params->expr != NULL && signature_params->param != NULL) {
                     if (signature_params->param->name != NULL) {
+                        // FIXME:
+                        // This code currently is equivalent to if the loop clause was loop(a*b, a*b)
+                        // It's the classic problem of: a=b; b=a 
+                        // How to fix: first assign each argument to a temporary variable, then assign each temporary variable back to the parameter
+                        /*
+                        i32 (&)(i32 a, i32 b) {
+                            if (a >= b)
+                                return a+b;
+                            else
+                                loop(a*b, a);
+                        }
+                        */
 
                         tabs();
                         p("%s = ", signature_params->param->name);
