@@ -38,7 +38,7 @@ i32 (&)(void) main = ${
     if extract(dog, luna, s) {
         // Because luna is a mutable pointer, we also get a mutable pointer to the data
         ^s = 7;
-        printf("%d", ^s);
+        printf("%d\n", ^s);
     } else {
         printf("NOT A DOG SO NOT PRINTING\n");
     }

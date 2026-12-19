@@ -17,7 +17,7 @@ clean:
 
 build/prec_internal: prec_main.c build/prec.tab.c build/prec.tab.h build/lex.yy.c helpers/*.c helpers/*.h
 	mkdir -p build/
-	gcc -g -Wall -Wenum-conversion -Wswitch-enum prec_main.c helpers/*.c build/lex.yy.c build/prec.tab.c -lfl -o build/prec_internal
+	$(CC) -g -Wall -Wenum-conversion -Wswitch-enum -L. prec_main.c helpers/*.c build/lex.yy.c build/prec.tab.c -lfl -o build/prec_internal
 
 build/prec.tab.c build/prec.tab.h: prec.y
 	mkdir -p build/
