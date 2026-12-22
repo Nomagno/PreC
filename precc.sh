@@ -52,8 +52,19 @@ transpile() {
 transpile_flag=FALSE
 fsyntax_only_flag=FALSE
 
-c_compiler=cc
-c_preprocessor=cpp
+c_compiler=
+if [ -z "$CC" ]; then
+    c_compiler=cc
+else
+    c_compiler=$CC
+fi
+
+c_preprocessor=
+if [ -z "$CPP" ]; then
+    c_preprocessor=cpp
+else
+    c_preprocessor=$CPP
+fi
 
 if [ "$1" = "-prec_custom_cc" ]; then
     c_compiler=$2
