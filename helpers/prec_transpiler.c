@@ -199,10 +199,10 @@ extern bool disable_linetranslation;
                 newline_just_printed = 0; \
             } else { \
                 if (pretty_filename != NULL && disable_linetranslation == false) { \
-                    if (current_buffer->buf[current_buffer->size-1] != '\n')\
+                    if (current_buffer->size > 0 && current_buffer->buf && current_buffer->buf[current_buffer->size-1] != '\n')\
                         print_buf(current_buffer, "\n"); \
                     char *tmpstr;\
-                    asprintf(&tmpstr, "line %d\n", source_line); \
+                    asprintf(&tmpstr, "#line %d\n", source_line); \
                     print_buf(current_buffer, tmpstr); \
                     free(tmpstr); \
                 } \
