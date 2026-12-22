@@ -6,45 +6,6 @@
 #include <assert.h>
 #include <stdbool.h>
 
-#if defined(unix) || defined(__unix__) || defined(__unix) || defined(__MACH__) || defined(__APPLE__)
-    #define PLATFORM_UNIX
-#elif defined(_WIN32) 
-    #define PLATFORM_WINDOWS
-#endif
-
-#ifdef PLATFORM_UNIX
-    #include <err.h>
-#elif defined(PLATFORM_WINDOWS)
-    #include <errno.h>
-    #include "fmem_windows.h"
-    #define EXIT_FAILURE 1
-    #define err(errcode, message) { fprintf(stderr, "[prec compiler executable]: %s: %s\n", message, strerror(errno)); exit(1); }
-    // FOR MSVC:
-    // source: https://sourceforge.net/p/mingw/mailman/mingw-users/thread/1346440716727-7578876.post%40n2.nabble.com/
-    /*
-    int asprintf(char **, char *, ...);
-    int vasprintf(char **, char *, va_list);
-
-    int vasprintf(char **sptr, char *fmt, va_list argv) {
-        int wanted = vsnprintf( *sptr = NULL, 0, fmt, argv );
-        if ((wanted < 0) || ((*sptr = malloc(1 + wanted)) == NULL))
-            return -1;
-        return vsprintf( *sptr, fmt, argv );
-    }
-
-    int asprintf(char **sptr, char *fmt, ...) {
-        int retval;
-        va_list argv;
-        va_start(argv, fmt);
-        retval = vasprintf(sptr, fmt, argv);
-        va_end(argv);
-        return retval;
-    }
-    */
-#else
-    #error "Unsupported platform, open_memstream() is used for internal string handling so only Unix and Windows are supported at the moment"
-#endif
-
 #include "prec_ast.h"
 #include "prec_transpiler.h"
 #include "prec_symbol_table.h"
@@ -76,14 +37,6 @@
 // issues with redefinition of symbols.
 
 
-// The basic idea is to used memory mapped buffers for all translation:
-/*
-FILE *f = fmemopen(buffer, sizeof(buffer), "w");
-fprintf(f, "mystring");
-fclose(f);
-*/
-// IMPORTANT!!!: We use open_memstream(3) in the end, which handles reallocation automatically
-
 unsigned global_identifier_counter = 0;
 int global_indent_level = 0;
 int global_scope_level = 0;
@@ -110,13 +63,8 @@ void check_empty_tables(void) {
 }
 
 struct BufferList {
-#ifdef PLATFORM_UNIX
     size_t size;
     char *buf;
-#elif defined(PLATFORM_WINDOWS)
-    fmem fmem_data;
-#endif
-    FILE *stream;
     struct BufferList *next;
 };
 
@@ -193,14 +141,9 @@ struct BufferList *current_buffer;
 
 struct BufferList *create_buffer(void) {
     struct BufferList *retval = calloc(sizeof(struct BufferList), 1);
-#ifdef PLATFORM_UNIX
     retval->next = NULL;
     retval->size = 0;
     retval->buf = NULL;
-    retval->stream = open_memstream(&retval->buf, &retval->size);
-#elif defined(PLATFORM_WINDOWS)
-    retval->stream = fmem_open(&retval->fmem_data, "+w");
-#endif
     return retval;
 }
 
@@ -208,14 +151,7 @@ struct BufferList *create_buffer(void) {
 void print_buffer_list(struct BufferList *list) {
     struct BufferList *curr = list;
     while (curr != NULL) {
-        fclose(curr->stream);
-    #ifdef PLATFORM_UNIX
         char *buf = curr->buf;
-    #elif defined(PLATFORM_WINDOWS)
-        char *buf;
-        size_t size;
-        fmem_mem(&curr->fmem_data, (void **)&buf, &size);
-    #endif
         printf("%s\n", buf);
         curr = curr->next;
     }
@@ -224,11 +160,7 @@ void print_buffer_list(struct BufferList *list) {
 void destroy_buffer_list(struct BufferList *list) {
     struct BufferList *curr = list;
     while (curr != NULL) {
-    #ifdef PLATFORM_UNIX
         free(curr->buf);
-    #elif defined(PLATFORM_WINDOWS)
-        fmem_term(&curr->fmem_data);
-    #endif
         struct BufferList *old = curr;
         curr = curr->next;
         free(old);
@@ -267,13 +199,12 @@ extern bool disable_linetranslation;
                 newline_just_printed = 0; \
             } else { \
                 if (pretty_filename != NULL && disable_linetranslation == false) { \
-                    fseek(current_buffer->stream, 0, SEEK_CUR); \
-                    char x = fgetc(current_buffer->stream); \
-                    ungetc(x, current_buffer->stream); \
-                    if (x != '\n') fprintf(current_buffer->stream, "\n"); \
-                    fflush(current_buffer->stream); \
-                    fprintf(current_buffer->stream, "#line %d\n", source_line); \
-                    fflush(current_buffer->stream);\
+                    if (current_buffer->buf[current_buffer->size-1] != '\n')\
+                        print_buf(current_buffer, "\n"); \
+                    char *tmpstr;\
+                    asprintf(&tmpstr, "line %d\n", source_line); \
+                    print_buf(current_buffer, tmpstr); \
+                    free(tmpstr); \
                 } \
                 source_line = 0; \
                 newline_just_printed = 0; \
@@ -281,10 +212,10 @@ extern bool disable_linetranslation;
             } \
         } \
     if (!dry_run) { \
-        int s = fprintf(current_buffer->stream, __VA_ARGS__);\
-        fflush(current_buffer->stream);\
-        if (s == -1)\
-            err(EXIT_FAILURE, "internal fprintf");\
+        char *tmpstr;\
+        asprintf(&tmpstr, __VA_ARGS__);\
+        print_buf(current_buffer, tmpstr); \
+        free(tmpstr); \
     }\
 }
 
@@ -292,6 +223,13 @@ extern bool disable_linetranslation;
     if (_source_line >= 0) \
         source_line = _source_line; \
     p(__VA_ARGS__); \
+}
+
+void print_buf(struct BufferList *x, const char *s) {
+    char *oldbuf = x->buf;
+    asprintf(&x->buf, "%s%s", (oldbuf == NULL) ? "" : oldbuf, s);
+    x->size += strlen(s);
+    free(oldbuf);
 }
 
 #define set_src(_source_line) { previous_source_line = source_line; source_line = _source_line; }
@@ -302,20 +240,8 @@ extern bool disable_linetranslation;
 void tabs(void) {
     if (!dry_run) {
         for (int i = 0; i < global_indent_level; i++) {
-            int s = fprintf(current_buffer->stream, INDENT_STR);
-            fflush(current_buffer->stream);
-            if (s == -1)
-                err(EXIT_FAILURE, "internal fprintf");
+            print_buf(current_buffer, INDENT_STR);
         }
-    }
-}
-
-void tabs_custom(FILE *stream) {
-    for (int i = 0; i < global_indent_level; i++) {
-        int s = fprintf(stream, INDENT_STR);
-        fflush(stream);
-        if (s == -1)
-            err(EXIT_FAILURE, "internal fprintf");
     }
 }
 
@@ -431,14 +357,8 @@ bool hasRestrict(QualifierBitVector q) { return q & Restrict; }
 // so probably gotta add a marker in the dispatch when this condition happens, to insert parentheses where appropiate (when switching from right to left buffers)
 
 struct TypeBuffer {
-#ifdef PLATFORM_UNIX
     char *buf; // where the full type will be composed, holds the base type too
     size_t size;
-#elif defined(PLATFORM_WINDOWS)
-    fmem fmem_data;
-#endif
-
-    FILE *stream; // stream associated to the buffer
 
     QualifierBitVector base_type_qualifiers;
 
@@ -451,25 +371,28 @@ struct TypeBuffer {
     char right_buffer[1024];
 };
 
+void print_type_buf(struct TypeBuffer *x, const char *s) {
+    char *oldbuf = x->buf;
+    asprintf(&x->buf, "%s%s", (oldbuf == NULL) ? "" : oldbuf, s);
+    x->size += strlen(s);
+    free(oldbuf);
+}
+
+
 struct TypeBuffer *new_type_buffer(void) {
     struct TypeBuffer *retval = calloc(sizeof(struct TypeBuffer), 1);
     retval->last_written_to_buffer = Nothing;
 
-#ifdef PLATFORM_UNIX
-    retval->stream = open_memstream(&retval->buf, &retval->size);
-#elif defined(PLATFORM_WINDOWS)
-    retval->stream = fmem_open(&retval->fmem_data, "+w");
-#endif
     retval->left_buffer_pos = sizeof(retval->left_buffer)/2;
     retval->right_buffer_pos = sizeof(retval->right_buffer)/2;
     return retval;
 }
 
 #define p_t(...) {\
-    int s = fprintf(type_buffer->stream, __VA_ARGS__);\
-    fflush(current_buffer->stream);\
-    if (s == -1)\
-        err(EXIT_FAILURE, "internal fprintf");\
+    char *tmpstr;\
+    asprintf(&tmpstr, __VA_ARGS__);\
+    print_type_buf(type_buffer, tmpstr); \
+    free(tmpstr); \
 }
 
 // arg list is the list of the textual representation of each paramter in the function type
@@ -528,15 +451,8 @@ void dispatch_array(struct TypeBuffer *type_buffer, struct Expr *expression) {
 
         t_expr(expression, DUP((struct Type) { .tag = u32 }), true /*inline_when_possible*/);
 
-        fclose(current_buffer->stream);
-#ifdef PLATFORM_UNIX
         size_t size = current_buffer->size;
         char *buf = current_buffer->buf;
-#elif defined(PLATFORM_WINDOWS)
-        char *buf;
-        size_t size;
-        fmem_mem(&current_buffer->fmem_data, (void **)&buf, &size);
-#endif
 
         type_buffer->right_buffer_pos -= size;
         memcpy(type_buffer->right_buffer+type_buffer->right_buffer_pos, buf, size);
@@ -1088,9 +1004,14 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
 
         struct BufferList *saved_buffer = current_buffer;
 
-        current_buffer = &(struct BufferList){ .stream = type_buffer->stream };
+        current_buffer = &(struct BufferList){ .size = type_buffer->size, .buf = type_buffer->buf };
 
         t_expr(x->typeof_expr, NULL);
+
+        if (type_buffer->buf != current_buffer->buf) {
+            free(type_buffer->buf);
+        }
+        type_buffer->buf = current_buffer->buf;
 
         current_buffer = saved_buffer;
 
@@ -1185,14 +1106,7 @@ char *t_str_type(struct Type *x, char *identifier, bool fun_pointer_dereferenced
     }
     p_t("%s", type_buffer->right_buffer+type_buffer->right_buffer_pos);
 
-    fclose(type_buffer->stream);
-#ifdef PLATFORM_UNIX
     char *retval = type_buffer->buf;
-#elif defined(PLATFORM_WINDOWS)
-    size_t size;
-    char *retval;
-    fmem_mem(&type_buffer->fmem_data, (void **)&retval, &size);
-#endif
 
     free(type_buffer);
     return retval;
