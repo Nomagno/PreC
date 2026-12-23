@@ -54,14 +54,22 @@ fsyntax_only_flag=FALSE
 
 c_compiler=
 if [ -z "$CC" ]; then
-    c_compiler=cc
+    if command -v cc >/dev/null 2>&1; then
+        c_compiler=cc
+    else
+        c_compiler="gcc"
+    fi
 else
     c_compiler=$CC
 fi
 
 c_preprocessor=
 if [ -z "$CPP" ]; then
-    c_preprocessor=cpp
+    if command -v cpp >/dev/null 2>&1; then
+        c_preprocessor=cpp
+    else
+        c_preprocessor="gcc -x c -E"
+    fi
 else
     c_preprocessor=$CPP
 fi
