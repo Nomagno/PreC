@@ -3387,25 +3387,58 @@ void t_statement(struct Statement *stat) {
             REWIND_LIST(signature_params);
             REWIND_LIST(loop_params);
             unsigned i = 0;
+
+
+            // First assign each argument to a temporary variable, then assign each temporary variable back to the parameter
+            // If we didn't do this, this code currently is equivalent to if the loop clause was loop(a*b, a*b)
+            // It's the classic problem of: a=b; b=a 
+            /*
+            i32 (&)(i32 a, i32 b) {
+                if (a >= b)
+                    return a+b;
+                else
+                    loop(a*b, a);
+            }
+            */
+            tabs();
+            p("{");
+            global_indent_level += 1;
+            NEWLINE();
+            set_src(stat->source_line);
+
             while (signature_params != NULL && loop_params != NULL) {
                 set_src(stat->source_line);
                 if (loop_params->expr != NULL && signature_params->param != NULL) {
                     if (signature_params->param->name != NULL) {
-                        // FIXME:
-                        // This code currently is equivalent to if the loop clause was loop(a*b, a*b)
-                        // It's the classic problem of: a=b; b=a 
-                        // How to fix: first assign each argument to a temporary variable, then assign each temporary variable back to the parameter
-                        /*
-                        i32 (&)(i32 a, i32 b) {
-                            if (a >= b)
-                                return a+b;
-                            else
-                                loop(a*b, a);
-                        }
-                        */
+
+                    char *temp_name = NULL;
+                    asprintf(&temp_name, "_prec_temporary_%s", signature_params->param->name);
+                    
+                    struct DeclarationList *decl =
+                        DUP((struct DeclarationList) {
+                            .decl = DUP((struct Declaration) {
+                                .class = None,
+                                .type = signature_params->param->type,
+                                DUP((struct VarList){ .source_line = stat->source_line,
+                                    .decl= DUP((struct VarDecl) {
+                                                    .name = temp_name,
+                                                    .val = NULL,
+                                                    .source_line = stat->source_line
+                                                })
+                                }),
+                            }),
+                            .prev = NULL, .next = NULL,
+                            .source_line = stat->source_line,
+                            .scope_level = 0
+                        });
+
+                        t_declaration(decl->decl, false, false /*top_level*/); // bobi
+                        set_src(stat->source_line);
+
 
                         tabs();
-                        p("%s = ", signature_params->param->name);
+
+                        p("%s = ", temp_name);
                         // Infer type at position of call based on the function's type parameter list
                         if (current_funtype && current_funtype->tag == FunPointer) {
                             t_expr(loop_params->expr, infer_type_funcall(current_funtype, i));
@@ -3423,6 +3456,32 @@ void t_statement(struct Statement *stat) {
 
                 i += 1;
             }
+
+
+            signature_params = current_funtype->fun_pointer.param_list;
+            loop_params = stat->j->loop_args;
+            REWIND_LIST(signature_params);
+            REWIND_LIST(loop_params);
+            while (signature_params != NULL && loop_params != NULL) {
+                set_src(stat->source_line);
+                if (loop_params->expr != NULL && signature_params->param != NULL) {
+                    if (signature_params->param->name != NULL) {
+                        char *temp_name = NULL;
+                        asprintf(&temp_name, "_prec_temporary_%s", signature_params->param->name);
+
+                        tabs();
+                        p("%s = %s;", signature_params->param->name, temp_name);
+                        NEWLINE();
+                    }
+                }
+
+                loop_params = loop_params->next;
+                signature_params = signature_params->next;
+            }
+            global_indent_level -= 1;
+            set_src(stat->source_line);
+            p("}")
+            NEWLINE();
 
             set_src(stat->source_line);
             tabs();
