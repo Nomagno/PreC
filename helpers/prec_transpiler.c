@@ -1007,16 +1007,15 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
 
         struct BufferList *saved_buffer = current_buffer;
 
-        current_buffer = &(struct BufferList){ .size = type_buffer->size, .buf = type_buffer->buf };
+        current_buffer = &(struct BufferList){ .size = type_buffer->size, .buf = strdup(type_buffer->buf) };
 
         t_expr(x->typeof_expr, NULL);
 
-        if (type_buffer->buf != current_buffer->buf) {
-            free(type_buffer->buf);
-        }
+        char *oldbuf = type_buffer->buf;
         type_buffer->buf = current_buffer->buf;
 
         current_buffer = saved_buffer;
+        free(oldbuf);
 
         p_t(")");
         break;
