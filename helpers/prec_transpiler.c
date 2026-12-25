@@ -495,7 +495,7 @@ void str_insert(char dest[], const char src[], size_t pos) {
     strncpy(dest, buf, strlen(buf));
 }
 
-#define LEFT_BUFFER_END type_buffer->left_buffer+type_buffer->left_buffer_pos
+#define LEFT_BUFFER_END (type_buffer->left_buffer+type_buffer->left_buffer_pos)
 
 // How it works: const will always be dispatched unless what is being dispatched is a mut
 // a mut cancels a nearby const
@@ -512,7 +512,8 @@ void dispatch_qualifiers(struct TypeBuffer *type_buffer, enum TypeSort tag, bool
             type_buffer->base_type_qualifiers |= Volatile;
     } else {
         unsigned pos = 0;
-        if (type_buffer->left_buffer[type_buffer->left_buffer_pos] == '(') {
+        if (type_buffer->left_buffer[type_buffer->left_buffer_pos] == '('
+           && type_buffer->left_buffer[type_buffer->left_buffer_pos+1] == '*') {
             pos = 2;
         } else if (type_buffer->left_buffer[type_buffer->left_buffer_pos] == '*') {
             pos = 1;
@@ -526,40 +527,45 @@ void dispatch_qualifiers(struct TypeBuffer *type_buffer, enum TypeSort tag, bool
             return;
         }
 
+        size_t lenconst = strlen("const ");
+        const char *cconst = "const ";
         // insert qualifiers
         if (is_const) {
             // If there's already a const, do nothing
-            size_t size = strlen(LEFT_BUFFER_END);
+            size_t size = strlen(LEFT_BUFFER_END+pos);
 
-            if (((int)type_buffer->left_buffer_pos+(int)size-(int)strlen("const")-1) >= 0
-                &&
-                strncmp(LEFT_BUFFER_END+size-strlen("const")-1,
-                        "const",
-                        strlen("const")) == 0)
+            if ((int)size-(int)lenconst >= 0
+                && strncmp(LEFT_BUFFER_END+pos, cconst, lenconst) == 0)
             {
+                // fprintf(stderr, "keeping const:%s;\n", LEFT_BUFFER_END);
                 ;
             } else {
-                str_insert(LEFT_BUFFER_END, "const ", pos);
+                // fprintf(stderr, "adding const:%s;\n", LEFT_BUFFER_END);
+                str_insert(LEFT_BUFFER_END, cconst, pos);
             }
+            pos += lenconst;
 
         } else {
             // If there's a const, remove it
             size_t size = strlen(LEFT_BUFFER_END);
 
-            if (((int)type_buffer->left_buffer_pos+(int)size-(int)strlen("const")-1) >= 0
-                &&
-                strncmp(LEFT_BUFFER_END+size-strlen("const")-1,
-                        "const",
-                        strlen("const")) == 0)
+            if ((int)size-(int)lenconst >= 0
+                && strncmp(LEFT_BUFFER_END+pos, cconst, lenconst) == 0)
             {
-                memcpy(LEFT_BUFFER_END+size-strlen("const")-1, "               ", strlen("const"));
+                // fprintf(stderr, "removing const:%s;\n", LEFT_BUFFER_END);
+                memmove(LEFT_BUFFER_END+pos, LEFT_BUFFER_END+pos+lenconst, strlen(LEFT_BUFFER_END+pos+lenconst)+1);
+            } else {
+                // fprintf(stderr, "had to remove a const but none was found:%s;\n", LEFT_BUFFER_END);
             }
         }
 
-        if (is_volatile)
-            str_insert(LEFT_BUFFER_END, "volatile ", pos);
-        if (is_restrict)
-            str_insert(LEFT_BUFFER_END, "restrict ", pos);
+        if (is_volatile) {
+            str_insert(LEFT_BUFFER_END+pos, "volatile ", pos);
+            pos += strlen("volatile ");
+        }
+        if (is_restrict) {
+            str_insert(LEFT_BUFFER_END+pos, "restrict ", pos);
+        }
     }
 }
 
@@ -929,13 +935,11 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
         } else {
             QualifierBitVector q = x->qualifier.qualifiers;
             t_internal_type(x->qualifier.t, type_buffer);
-            dispatch_qualifiers(type_buffer, x->qualifier.t->tag, true, false, false);
             dispatch_qualifiers(type_buffer, x->qualifier.t->tag, !(q & Mut), q & Restrict, q & Volatile);
         }
         break;
     case Reference:
         t_internal_type(x->reference, type_buffer);
-        dispatch_qualifiers(type_buffer, x->reference->tag, true, false, false);
 
         dispatch_pointer(type_buffer);
         dispatch_qualifiers(type_buffer, Reference, true, false, false);
@@ -975,7 +979,6 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
         dispatch_qualifiers(type_buffer, FunPointer, true, false, false);
 
         t_internal_type(x->fun_pointer.return_type, type_buffer);
-        dispatch_qualifiers(type_buffer, x->fun_pointer.return_type->tag, true, false, false);
         break;
 
     // Base types
@@ -1030,13 +1033,25 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
     case Union:
         if (x->tag == Struct) {
             p_t("struct ");
-            if (x->user_defined_type.const_data != NULL)
+            if (x->user_defined_type.const_data != NULL) {
+                struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
+                enclosing_constdata_type = enclosing_var_type;
+
                 dispatch_constdata(x->user_defined_type.tag_name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+
+                enclosing_constdata_type = saved_enclosing_constdata_type;
+            }
         } else if (x->tag == TUnion) {
             // Tagged unions are internally structs
             p_t("struct ");
-            if (x->user_defined_type.const_data != NULL)
+            if (x->user_defined_type.const_data != NULL) {
+                struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
+                enclosing_constdata_type = enclosing_var_type;
+
                 dispatch_constdata(x->user_defined_type.tag_name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+
+                enclosing_constdata_type = saved_enclosing_constdata_type;
+            }
         } else {
             p_t("union ");
         }
@@ -1047,8 +1062,14 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
     case Tuple:
         bool had_to_register;
         char *type_identifier = register_tuple_if_needed(x, &had_to_register);
-        if (x->tuple.const_data != NULL)
-            dispatch_constdata(type_id(x), x->tuple.const_data, had_to_register /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+        if (x->tuple.const_data != NULL) {
+                struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
+                enclosing_constdata_type = enclosing_var_type;
+
+                dispatch_constdata(type_id(x), x->tuple.const_data, had_to_register /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+            
+                enclosing_constdata_type = saved_enclosing_constdata_type;
+        }
         p_t("struct %s ", type_identifier);
         break;
     case Enum:
@@ -1057,6 +1078,7 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
         break;
     }
     if (isBaseType(x->tag)) {
+        /*for base type,s dispatch a const, it will be removed by an outer mut if needed*/
         p_t(" ");
     }
 }
@@ -1065,6 +1087,8 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
 // - If fun_pointer_dereferenced is true, and the type is a function pointer,
 //   then the translation will be done as if it was a function instead of a pointer (no innermost pointer).
 char *t_str_type(struct Type *x, char *identifier, bool fun_pointer_dereferenced) {
+    if (x == NULL) return "";
+
     struct TypeBuffer *type_buffer = new_type_buffer();
 
     if (x->tag == Void) {
@@ -1073,9 +1097,13 @@ char *t_str_type(struct Type *x, char *identifier, bool fun_pointer_dereferenced
         QUALIFY(x, Mut, x->source_line);
     }
 
+    const char *cconst = "const ";
+    const char *cconst_ptr = "*const ";
+    size_t lenconst = strlen("const ");
+
     t_internal_type(x, type_buffer);
     if (!(type_buffer->base_type_qualifiers & Mut)) {
-        p_t("const ");
+        p_t("%s", cconst);
     }
     if (type_buffer->base_type_qualifiers & Restrict) {
         p_t("restrict ");
@@ -1089,15 +1117,15 @@ char *t_str_type(struct Type *x, char *identifier, bool fun_pointer_dereferenced
         assert(x->tag == FunPointer);
         size_t size = strlen(LEFT_BUFFER_END);
 
-        assert(((int)type_buffer->left_buffer_pos+(int)size-(int)strlen("*const")-1) >= 0);
-        if (strncmp(LEFT_BUFFER_END+size-strlen("*const")-1,
-                    "*const",
-                    strlen("*const")) != 0) {
-            fprintf(stderr, "%s:%d:%d: Compiler error: Function must be dereferenced but can't.\n",
+        assert(((int)type_buffer->left_buffer_pos+(int)size-(int)(lenconst+1)-1) >= 0);
+        if (strncmp(LEFT_BUFFER_END+size-(lenconst+1),
+                    cconst_ptr,
+                    (lenconst+1)) != 0) {
+            fprintf(stderr, "%s:%d:%d: Compiler error: Function must be dereferenced but can't:\n",
                     FILENAME_GRACEFUL, x->source_line, 1);
             exit(1);
         }
-        memcpy(LEFT_BUFFER_END+size-strlen("*const")-1, "               ", strlen("*const"));
+        memcpy(LEFT_BUFFER_END+size-(lenconst+1), "               ", (lenconst+1));
 
     }
     p_t("%s", LEFT_BUFFER_END);
