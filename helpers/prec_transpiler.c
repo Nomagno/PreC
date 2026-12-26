@@ -152,6 +152,8 @@ void print_buffer_list(struct BufferList *list) {
     struct BufferList *curr = list;
     while (curr != NULL) {
         char *buf = curr->buf;
+        if (buf == NULL)
+            buf = "";
         printf("%s\n", buf);
         curr = curr->next;
     }
