@@ -584,7 +584,7 @@ char *type_id(struct Type *x) {
             char *retval = NULL;
             //  translate each of the parameters, also applying this as needed:
                 // "Like struct members, tuple members must always be implicitly mut"
-            struct TypeParamList *node = x->tuple.member_list;
+            struct TypeParamList *node = x->user_defined_type.tuple_members;
             REWIND_LIST(node);
             unsigned counter = 0;
             asprintf(&retval, "__prec_internal_tuple_");
@@ -673,7 +673,7 @@ char *type_id(struct Type *x) {
         }
         case CType: {
             char *retval = NULL;
-            asprintf(&retval, "external_%s", x->c_type);
+            asprintf(&retval, "external_%s", x->user_defined_type.tag_name);
             return retval;
         }
         case Struct: {
@@ -769,7 +769,7 @@ char *register_tuple_if_needed(struct Type *x, bool *had_to_register) {
         //construct a proper regulardata entry for enhanced type inference
         struct DeclarationList *tuple_declaration = NULL;
         {
-            struct TypeParamList *node = x->tuple.member_list;
+            struct TypeParamList *node = x->user_defined_type.tuple_members;
             REWIND_LIST(node);
             unsigned counter = 0;
             while (node != NULL) {
@@ -842,7 +842,7 @@ char *register_tuple_if_needed(struct Type *x, bool *had_to_register) {
 
         global_indent_level += 1;
 
-        struct TypeParamList *node = x->tuple.member_list;
+        struct TypeParamList *node = x->user_defined_type.tuple_members;
         REWIND_LIST(node);
         unsigned counter = 0;
         while (node != NULL) {
@@ -981,10 +981,6 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
         t_internal_type(x->fun_pointer.return_type, type_buffer);
         break;
 
-    // Base types
-    case CType:
-        p_t("%s", x->c_type);
-        break;
     case f64: p_t("double"); break;
     case f32: p_t("float"); break;
     case u64: p_t("uint64_t"); break;
@@ -1027,32 +1023,32 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
         p_t("typeof(%s)", t_str_type(x->typeof_type, NULL, false));
         break;
     }
+    // User defined types (they can have constdata)
+    case CType:
     case Struct:
     case TUnion:
     case Union:
+    case Enum:
         if (x->tag == Struct) {
             p_t("struct ");
-            if (x->user_defined_type.const_data != NULL) {
-                struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
-                enclosing_constdata_type = enclosing_var_type;
-
-                dispatch_constdata(x->user_defined_type.tag_name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
-
-                enclosing_constdata_type = saved_enclosing_constdata_type;
-            }
         } else if (x->tag == TUnion) {
             // Tagged unions are internally structs
             p_t("struct ");
-            if (x->user_defined_type.const_data != NULL) {
-                struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
-                enclosing_constdata_type = enclosing_var_type;
-
-                dispatch_constdata(x->user_defined_type.tag_name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
-
-                enclosing_constdata_type = saved_enclosing_constdata_type;
-            }
-        } else {
+        } else if (x->tag == Union) {
             p_t("union ");
+        } else if (x->tag == Enum) {
+            p_t("enum ");
+        } else if (x->tag == CType) {
+            /*Do nothing, the tag name will be printed at the end*/
+        }
+
+        if (x->user_defined_type.const_data != NULL) {
+            struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
+            enclosing_constdata_type = enclosing_var_type;
+
+            dispatch_constdata(x->user_defined_type.tag_name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+
+            enclosing_constdata_type = saved_enclosing_constdata_type;
         }
 
         p_t("%s ", x->user_defined_type.tag_name);
@@ -1061,19 +1057,15 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
     case Tuple:
         bool had_to_register;
         char *type_identifier = register_tuple_if_needed(x, &had_to_register);
-        if (x->tuple.const_data != NULL) {
+        if (x->user_defined_type.const_data != NULL) {
                 struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
                 enclosing_constdata_type = enclosing_var_type;
 
-                dispatch_constdata(type_id(x), x->tuple.const_data, had_to_register /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+                dispatch_constdata(type_id(x), x->user_defined_type.const_data, had_to_register /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
             
                 enclosing_constdata_type = saved_enclosing_constdata_type;
         }
         p_t("struct %s ", type_identifier);
-        break;
-    case Enum:
-        p_t("enum ");
-        p_t("%s ", x->user_defined_type.tag_name);
         break;
     }
     if (isBaseType(x->tag)) {
@@ -1909,8 +1901,10 @@ struct Type *t_expr(struct Expr *x, struct Type *expected_type, bool inline_when
         struct Expr *constdata_inlined_value = NULL;
 
         char *type_name = NULL;
-        if (t && (t->tag == Struct || t->tag == TUnion)) {
+        if (t && (t->tag == Struct || t->tag == TUnion || t->tag == Union || t->tag == Enum)) {
             type_name = t->user_defined_type.tag_name;
+        } else if (t && t->tag == CType) {
+            asprintf(&type_name, "__prec_external_type_%s", t->user_defined_type.tag_name);            
         } else if (t && t->tag == Tuple) {
             type_name = type_id(t);
         }
@@ -2112,8 +2106,10 @@ struct Type *t_expr(struct Expr *x, struct Type *expected_type, bool inline_when
         bool is_constdata_access = false;
 
         char *type_name = NULL;
-        if (t && (t->tag == Struct || t->tag == TUnion)) {
+        if (t && (t->tag == Struct || t->tag == TUnion || t->tag == Union || t->tag == Enum)) {
             type_name = t->user_defined_type.tag_name;
+        } else if (t && t->tag == CType) {
+            asprintf(&type_name, "__prec_external_type_%s", t->user_defined_type.tag_name);            
         } else if (t && t->tag == Tuple) {
             type_name = type_id(t);
         }
@@ -2744,7 +2740,7 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
     }
 
 
-    if (tdef->tag == NewStruct || tdef->tag == NewTUnion) {
+    if (tdef->tag == NewStruct || tdef->tag == NewTUnion || tdef->tag == NewUnion) {
         struct DeclarationList *node_regulardata = tdef->struct_or_union_def.declarations;
         struct DeclarationList *node_constdata = tdef->struct_or_union_def.const_data;
 
@@ -2762,6 +2758,21 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
             if (node_constdata != NULL) {
                 set_src(node_constdata->source_line);
                 dispatch_constdata(tdef->struct_or_union_def.name, node_constdata, true /*new_type*/, top_level);
+            }
+        }
+    } else if (tdef->tag == NewEnum) {
+        struct DeclarationList *node_constdata = tdef->enum_def.const_data;
+
+        if (tdef->enum_def.name) {
+            // TypeTablePtr entry = fetch_type(type_table, type_name);
+
+            push_type(type_table, tdef->enum_def.name,
+                        NULL, NULL,
+                        top_level, global_scope_level);
+
+            if (node_constdata != NULL) {
+                set_src(node_constdata->source_line);
+                dispatch_constdata(tdef->enum_def.name, node_constdata, true /*new_type*/, top_level);
             }
         }
     }

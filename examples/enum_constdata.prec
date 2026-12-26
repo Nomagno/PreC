@@ -1,0 +1,23 @@
+c_include "assert.h"
+c_include "stdlib.h"
+c_include "stdio.h"
+
+type enum a = {
+    a, b ,c
+} constdata {
+    u8& (&)(Self& x) toString = ${
+        if (x == NULL)
+            return NULL;
+        switch (^x) {
+        case a: return "a";
+        case b: return "b"; 
+        case c: return "b"; 
+        default: assert(!"PANIC: Unknown constant for enum");
+        }
+    };
+};
+
+i32 (&)(void) main = ${
+    enum a var = a;
+    printf("Value: %s\n", var..toString());
+};

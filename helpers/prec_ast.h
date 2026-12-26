@@ -251,19 +251,14 @@ struct Type {
         struct {
             char *tag_name;
             struct DeclarationList *const_data;
-        } user_defined_type;
-
-        char *c_type;
+            struct TypeParamList *tuple_members;
+       } user_defined_type;
 
         struct {
             struct Type *return_type;
             struct TypeParamList *param_list;
         } fun_pointer;
 
-        struct {
-            struct TypeParamList *member_list;
-            struct DeclarationList *const_data;
-        } tuple;
     };
     unsigned source_line;
 };
@@ -287,6 +282,7 @@ struct TypeDefinition {
         struct {
             char *name;
             struct EnumeratorList *values;
+            struct DeclarationList *const_data;
         } enum_def;
     };
     unsigned source_line;

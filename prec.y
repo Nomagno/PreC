@@ -118,7 +118,7 @@
 %type <block_item> block_item
 
 %type <storage_class> storage_class
-%type <type> type regular_type concrete_type base_type
+%type <type> type regular_type concrete_type base_type user_defined_type
 %type <qualifier> type_qualifier
 %type <type_param_list> parameter_type_list parameter_list parameter_mandatory_name_type_list parameter_mandatory_name_list
 %type <type_param> parameter_declaration parameter_mandatory_name_declaration
@@ -450,8 +450,6 @@ concrete_type
         { $$ = DUP_T(Type, TypeofExpr, .typeof_expr = $3); }
     | TYPEOF '(' type ')'
         { $$ = DUP_T(Type, TypeofType, .typeof_type = $3); }
-    | '@' IDENTIFIER /*Itentifier types are only for use with c_include*/
-        { $$ = DUP_T(Type, CType, .c_type = $2); }
     | regular_type '&'
         { $$ = DUP_T(Type, Reference, .reference = $1); }
     | regular_type '[' ']'
@@ -505,23 +503,26 @@ base_type
 	    { $$ = DUP_T(Type, f32); }
     | F64
 	    { $$ = DUP_T(Type, f64); }
+    | user_defined_type
+        { $$ = $1; }
+    | user_defined_type constdata_block
+        { $$ = $1; $$->user_defined_type.const_data = $2; }
+	;
+
+user_defined_type
+    : '@' IDENTIFIER
+        { $$ = DUP_T(Type, CType, .user_defined_type = { .tag_name = $2 }); }
     | TUPLE '(' parameter_type_list ')'
-        { $$ = DUP_T(Type, Tuple, .tuple = { .member_list = $3 }); }
-    | TUPLE '(' parameter_type_list ')' constdata_block
-        { $$ = DUP_T(Type, Tuple, .tuple = { .member_list = $3, .const_data = $5 }); }
+        { $$ = DUP_T(Type, Tuple, .user_defined_type = { .tuple_members = $3 }); }
     | STRUCT IDENTIFIER
 	    { $$ = DUP_T(Type, Struct, .user_defined_type = { .tag_name = $2 }); }
-    | STRUCT IDENTIFIER constdata_block
-	    { $$ = DUP_T(Type, Struct, .user_defined_type = { .tag_name = $2, .const_data = $3 }); }
-    | UNION  IDENTIFIER
-	    { $$ = DUP_T(Type, Union, .user_defined_type = { .tag_name = $2 }); }
     | T_UNION  IDENTIFIER
 	    { $$ = DUP_T(Type, TUnion, .user_defined_type = { .tag_name = $2 }); }
-    | T_UNION  IDENTIFIER constdata_block
-	    { $$ = DUP_T(Type, TUnion, .user_defined_type = { .tag_name = $2, .const_data = $3 }); }
-    | ENUM   IDENTIFIER
+    | UNION IDENTIFIER
+	    { $$ = DUP_T(Type, Union, .user_defined_type = { .tag_name = $2 }); }
+    | ENUM  IDENTIFIER
 	    { $$ = DUP_T(Type, Enum, .user_defined_type = { .tag_name = $2 }); }
-	;
+    ;
 
 parameter_type_list
 	:
@@ -592,6 +593,10 @@ type_definition
         { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6 }); }
     | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list ',' '}' ';'
         { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6 }); }
+    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list '}' constdata_block ';'
+        { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6, .const_data = $8 }); }
+    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list ',' '}' constdata_block ';'
+        { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6, .const_data = $9 }); }
     ;
 
 constdata_block
