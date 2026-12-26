@@ -1046,7 +1046,11 @@ void t_internal_type(struct Type *x, struct TypeBuffer *type_buffer) {
             struct Type *saved_enclosing_constdata_type = enclosing_constdata_type;
             enclosing_constdata_type = enclosing_var_type;
 
-            dispatch_constdata(x->user_defined_type.tag_name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
+            char *name = x->user_defined_type.tag_name;
+            if (x->tag == CType) {
+                asprintf(&name, "__prec_external_type_%s", x->user_defined_type.tag_name);            
+            }
+            dispatch_constdata(name, x->user_defined_type.const_data, false /*new_type*/, /*``local constdata'' auto-overrides this to false*/ true /*top_level*/);
 
             enclosing_constdata_type = saved_enclosing_constdata_type;
         }
