@@ -23,8 +23,15 @@ c_include "raymath.h"
 #define PLAYER_HOR_SPD 200.0
 
 
-#define Camera2D @Camera2D
+// Example of how to enhance a C library from PreC
 #define Vector2 @Vector2
+Vector2 constdata {
+    Self (&)(Self& a, Self b) subtract = ${
+        return <>{ a.x-b.x, a.y-b.y };
+    };
+} __impl__;
+
+#define Camera2D @Camera2D
 #define Rectangle @Rectangle
 #define Color @Color
 
@@ -247,7 +254,7 @@ ${
     static f32 fractionSpeed = 0.8;
 
     camera->offset = <Vector2>{ width/2.0, height/2.0 };
-    Vector2 diff = Vector2Subtract(player->position, camera->target);
+    Vector2 diff = player->position..subtract(camera->target);
     f32 length = Vector2Length(diff);
 
     if (length > minEffectLength)
