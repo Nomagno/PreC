@@ -1138,7 +1138,7 @@ char *t_str_type(struct Type *x, char *identifier, bool fun_pointer_dereferenced
 }
 
 /*freeform: no newlines and no indents*/
-void t_declaration(struct Declaration *decl, bool freeform, bool top_level);
+void t_declaration(struct Declaration *decl, bool freeform, bool top_level, bool comes_from_constdata);
 void t_statement(struct Statement *stat);
 void t_typedefinition(struct TypeDefinition *tdef, bool top_level);
 
@@ -1185,7 +1185,7 @@ void t_block(struct Block *b, struct TypeParamList *param_list) {
             break;
         case Declaration:
             set_src(node->item->decl->source_line);
-            t_declaration(node->item->decl, false, false /*top_level*/);
+            t_declaration(node->item->decl, false, false /*top_level*/, false /*comes_from_constdata*/);
 
 
             // purely cosmetic newline
@@ -2550,7 +2550,7 @@ void dispatch_constdata(char *type_name, struct DeclarationList *data, bool new_
                 buffer_list->next = create_buffer();
                 current_buffer = buffer_list->next;
 
-                t_declaration(constdata_field_decl, false /*freeform*/, true /*top_level*/);
+                t_declaration(constdata_field_decl, false /*freeform*/, true /*top_level*/, true /*comes_from_constdata*/);
 
                 RESTORE_BUFFER();
                 buffer_list = tmp;
@@ -2567,11 +2567,11 @@ void dispatch_constdata(char *type_name, struct DeclarationList *data, bool new_
                 buffer_list->next = tmp;
                 current_buffer = buffer_list;
 
-                t_declaration(constdata_field_decl, false /*freeform*/, true /*top_level*/);
+                t_declaration(constdata_field_decl, false /*freeform*/, true /*top_level*/, true /*comes_from_constdata*/);
 
                 RESTORE_BUFFER();
             } else {
-                t_declaration(constdata_field_decl, false /*freeform*/, false /*top_level*/);
+                t_declaration(constdata_field_decl, false /*freeform*/, false /*top_level*/, true /*comes_from_constdata*/);
             }
 
 
@@ -2787,7 +2787,7 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
 }
 
 /*freeform: no newlines and no indents*/
-void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
+void t_declaration(struct Declaration *decl, bool freeform, bool top_level, bool comes_from_constdata) {
     set_src(decl->source_line);
 
     char *storage_class;
@@ -2851,6 +2851,18 @@ void t_declaration(struct Declaration *decl, bool freeform, bool top_level) {
 
                 if (node->decl->val->is_inline) {
                     p("inline ");
+                    if (comes_from_constdata && decl->class == Static) {
+                        // TODO:
+                        // We do this because in a constdata field, it makes significantly more sense for a function to be 'inline'
+                        // than for it to be 'static inline', since 'inline' will not compile unless it is actually inlined.
+                        // On the other hand this prevents inline constdata methods from being dynamically dispatched altogether.
+                        // The 'clean' solution to this is probably to allow some way to emit the method as 'static inline',
+                        // however storage classes aren't allowed in constdata field declarations.
+                        // However, PreC already limits the ways that you can use inline to encourage only using it when you actually
+                        // need inlining and not as a hint. Which is to say, it might be fine to keep as is.
+                        
+                        storage_class = "";
+                    }
                 }
 
                 bool contains_loop = false;
@@ -3022,7 +3034,7 @@ void t_statement(struct Statement *stat) {
                 p("{");
                 NEWLINE();
                 global_indent_level += 1;
-                t_declaration(stat->s->simple_if.decl, false, false);
+                t_declaration(stat->s->simple_if.decl, false, false, false);
             }
 
             tabs();
@@ -3173,7 +3185,7 @@ void t_statement(struct Statement *stat) {
                 set_src(stat->s->source_line);
 
                 global_indent_level += 1;
-                t_declaration(stat->s->if_else.decl, false, false);
+                t_declaration(stat->s->if_else.decl, false, false, false);
             }
 
             tabs();
@@ -3358,7 +3370,7 @@ void t_statement(struct Statement *stat) {
                 p("{");
                 NEWLINE();
                 global_indent_level += 1;
-                t_declaration(stat->s->switch_stat.decl, false, false);
+                t_declaration(stat->s->switch_stat.decl, false, false, false);
             }
 
             tabs();
@@ -3448,7 +3460,7 @@ void t_statement(struct Statement *stat) {
                             .scope_level = 0
                         });
 
-                        t_declaration(decl->decl, false, false /*top_level*/); // bobi
+                        t_declaration(decl->decl, false, false /*top_level*/, false /*comes_from_constdata*/); // bobi
                         set_src(stat->source_line);
 
 
@@ -3779,7 +3791,7 @@ void t_statement(struct Statement *stat) {
                 exit(1);
             }
 
-            t_declaration(stat->i->for_stat_decl.init, true /*freeform: no newlines and no indents*/, false /*top_level*/);
+            t_declaration(stat->i->for_stat_decl.init, true /*freeform: no newlines and no indents*/, false /*top_level*/, false /*comes_from_constdata*/);
 
             if (stat->i->for_stat_decl.clause != NULL)
                 t_expr(stat->i->for_stat_decl.clause, NULL);
@@ -3880,7 +3892,7 @@ void transpile(struct TopLevel *top) {
             RESET_TRANSLATION_DATA();
 
             set_src(top_level_list->decl->source_line);
-            t_declaration(top_level_list->decl, false, true /*top_level*/);
+            t_declaration(top_level_list->decl, false, true /*top_level*/, false /*comes_from_constdata*/);
             print_buffer_list(buffer_list);
             destroy_buffer_list(buffer_list);
 
