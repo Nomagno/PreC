@@ -14,9 +14,11 @@ i32 & x = &A.y;
 
 i32 (&)(void) main = ${
     switch(5) {
-        case 1:
+        case 1: {
             return 0;
-        case A.y:
+        }
+        case A.y: {
             return 3;
+        }
     }
 };

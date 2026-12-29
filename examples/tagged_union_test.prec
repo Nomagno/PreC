@@ -11,22 +11,28 @@ i32 (&)(void) main = ${
     t_union A & bobi = &bob;
 
     switch (bobi->tag) {
-    case extract(dog, bobi, s):
+    case extract(dog, bobi, s): {
         // Because bobi is a const pointer, we also get a const pointer to the data
         printf("%d\n", ^s);
-    case extract(cat, bobi, s):
+    }
+    case extract(cat, bobi, s): {
         printf("%f\n", ^s);
-    default:
+    }
+    default: {
         printf("UNHANDLED CASE IN UNION A\n");
+    }
     }
 
     switch (bob.tag) {
-    case extract(dog, bob, s):
+    case extract(dog, bob, s): {
         printf("%d\n", s);
-    case extract(cat, bob, s):
+    }
+    case extract(cat, bob, s): {
         printf("%f\n", s);
-    default:
+    }
+    default: {
         printf("UNHANDLED CASE IN UNION A\n");
+    }
     }
 
     if extract(cat, &bob, s) {

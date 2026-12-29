@@ -53,8 +53,8 @@ type struct Player = {
 } constdata {
     void (&)(Self mut& player, EnvItem mut& envItems, i32 envItemsLength, f32 delta) update =
     ${
-        if (IsKeyDown(KEY_LEFT)) player->position.x += ~(PLAYER_HOR_SPD*delta);
-        if (IsKeyDown(KEY_RIGHT)) player->position.x += PLAYER_HOR_SPD*delta;
+        if (IsKeyDown(KEY_LEFT)) { player->position.x += ~(PLAYER_HOR_SPD*delta); }
+        if (IsKeyDown(KEY_RIGHT)) { player->position.x += PLAYER_HOR_SPD*delta; }
         if (IsKeyDown(KEY_SPACE) && player->canJump)
         {
             player->speed = ~PLAYER_JUMP_SPD;
@@ -62,7 +62,7 @@ type struct Player = {
         }
 
         mut bool hitObstacle = false;
-        for (mut i32 i = 0; i < envItemsLength; i += 1)
+        for mut i32 i = 0; i < envItemsLength; i += 1
         {
             EnvItem& ei = envItems + i;
             Vector2 mut& p = &(player->position);
@@ -85,7 +85,7 @@ type struct Player = {
             player->speed += G*delta;
             player->canJump = false;
         }
-        else player->canJump = true;
+        else { player->canJump = true; }
     };
 };
 #define Player struct Player
@@ -164,16 +164,16 @@ i32 (&)(void) main = ${
 
         camera.zoom += (<f32>GetMouseWheelMove()*0.05);
 
-        if (camera.zoom > 3.0) camera.zoom = 3.0;
-        else if (camera.zoom < 0.25) camera.zoom = 0.25;
+        if camera.zoom > 3.0 { camera.zoom = 3.0; }
+        else { if camera.zoom < 0.25 { camera.zoom = 0.25; } }
 
-        if (IsKeyPressed(KEY_R))
+        if IsKeyPressed(KEY_R)
         {
             camera.zoom = 1.0;
             player.position = <>{ 400, 280 };
         }
 
-        if (IsKeyPressed(KEY_C)) cameraOption = (cameraOption + 1)%cameraUpdatersLength;
+        if (IsKeyPressed(KEY_C)) { cameraOption = (cameraOption + 1)%cameraUpdatersLength; }
 
         // Call update camera function by its pointer
         cameraUpdaters[cameraOption](&camera, &player, envItems, envItemsLength, deltaTime, screenWidth, screenHeight);
@@ -187,7 +187,9 @@ i32 (&)(void) main = ${
 
             BeginMode2D(camera);
 
-                for (mut i32 i = 0; i < envItemsLength; i += 1) DrawRectangleRec(envItems[i].rect, envItems[i].color);
+                for mut i32 i = 0; i < envItemsLength; i += 1 {
+                    DrawRectangleRec(envItems[i].rect, envItems[i].color);
+                }
 
                 Rectangle playerRect = { player.position.x - 20, player.position.y - 40, 40.0, 40.0 };
                 DrawRectangleRec(playerRect, RED);
@@ -229,7 +231,7 @@ ${
     camera->offset = <Vector2>{ width/2.0, height/2.0 };
     mut f32 minX = 1000, minY = 1000, maxX = ~1000, maxY = ~1000;
 
-    for (mut i32 i = 0; i < envItemsLength; i += 1)
+    for mut i32 i = 0; i < envItemsLength; i += 1
     {
         EnvItem& ei = envItems + i;
         minX = fminf(ei->rect.x, minX);
@@ -241,10 +243,10 @@ ${
     Vector2 max = GetWorldToScreen2D(<Vector2>{ maxX, maxY }, ^camera);
     Vector2 min = GetWorldToScreen2D(<Vector2>{ minX, minY }, ^camera);
 
-    if (max.x < width) camera->offset.x = width - (max.x - <f32>width/2);
-    if (max.y < height) camera->offset.y = height - (max.y - <f32>height/2);
-    if (min.x > 0) camera->offset.x = <f32>width/2 - min.x;
-    if (min.y > 0) camera->offset.y = <f32>height/2 - min.y;
+    if max.x < width { camera->offset.x = width - (max.x - <f32>width/2); }
+    if max.y < height { camera->offset.y = height - (max.y - <f32>height/2); }
+    if min.x > 0 { camera->offset.x = <f32>width/2 - min.x; }
+    if min.y > 0 { camera->offset.y = <f32>height/2 - min.y; }
 };
 
 void (&)(Camera2D mut& camera, Player& player, EnvItem mut& envItems, i32 envItemsLength, f32 delta, i32 width, i32 height) UpdateCameraCenterSmoothFollow =
@@ -314,8 +316,8 @@ ${
     Vector2 bboxWorldMax = GetScreenToWorld2D(<Vector2>{ (1 + bbox.x)*0.5*width, (1 + bbox.y)*0.5*height }, ^camera);
     camera->offset = <Vector2>{ (1 - bbox.x)*0.5*width, (1 - bbox.y)*0.5*height };
 
-    if (player->position.x < bboxWorldMin.x) camera->target.x = player->position.x;
-    if (player->position.y < bboxWorldMin.y) camera->target.y = player->position.y;
-    if (player->position.x > bboxWorldMax.x) camera->target.x = bboxWorldMin.x + (player->position.x - bboxWorldMax.x);
-    if (player->position.y > bboxWorldMax.y) camera->target.y = bboxWorldMin.y + (player->position.y - bboxWorldMax.y);
+    if player->position.x < bboxWorldMin.x { camera->target.x = player->position.x; }
+    if player->position.y < bboxWorldMin.y { camera->target.y = player->position.y; }
+    if player->position.x > bboxWorldMax.x { camera->target.x = bboxWorldMin.x + (player->position.x - bboxWorldMax.x); }
+    if player->position.y > bboxWorldMax.y { camera->target.y = bboxWorldMin.y + (player->position.y - bboxWorldMax.y); }
 };

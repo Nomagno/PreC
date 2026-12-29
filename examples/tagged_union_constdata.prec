@@ -6,17 +6,21 @@ type t_union Animal = {
         mut f32 retval = 0.0;
 
         switch(self->tag) {
-        case extract(cat, self, e):
+        case extract(cat, self, e): {
             retval += ^e;
-        case extract(dog, self, e):
+        }
+        case extract(dog, self, e): {
             retval += ^e;
+        }
         }
 
         switch(other->tag) {
-        case extract(cat, other, e):
+        case extract(cat, other, e): {
             retval += ^e;
-        case extract(dog, other, e):
+        }
+        case extract(dog, other, e): {
             retval += ^e;
+        }
         }
 
         return retval;

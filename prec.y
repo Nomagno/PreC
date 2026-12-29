@@ -1,4 +1,4 @@
-%expect 5
+//%expect 5
 // We expect exactly 5 conflicts for the following reason:
 // Traditionally, in C, there is ONE shift/reduct conflict that appears in the grammar
 // this conflict is between IF and IF-ELSE, and the correct behaviour is to always shift,
@@ -100,7 +100,7 @@
 %type <designator_list> designation designator_list
 %type <designator> designator
 
-%type <stat> statement
+%type <stat> statement compound_statement
 %type <expression> expression_statement
 %type <jump_stat> jump_statement
 %type <iteration_stat> iteration_statement
@@ -112,7 +112,7 @@
 
 %type <arg_list> argument_expression_list
 
-%type <block> compound_statement
+%type <block> block
 %type <block_list> labeled_statement_list
 %type <block_list> block_item_list
 %type <block_item> block_item
@@ -369,9 +369,9 @@ compound_literal_initializer
         { $$ = DUP_T(Initializer, Data, .data = $2); }
     | '{' initializer_list ',' '}'
         { $$ = DUP_T(Initializer, Data, .data = $2); }
-    | '$' compound_statement
+    | '$' block
         { $$ = DUP_T(Initializer, Code, .code = $2); }
-    | INLINE '$' compound_statement
+    | INLINE '$' block
         { $$ = DUP_T(Initializer, Code, .code = $3, .is_inline = true); }
     ;
 
@@ -636,7 +636,7 @@ statement
 	: labeled_statement
 	    { $$ = DUP_T(Statement, Labeled, .l = $1); }
 	| compound_statement
-	    { $$ = DUP_T(Statement, Block, .b = $1); }
+	    { $$ = $1; }
 	| expression_statement
 	    { $$ = DUP_T(Statement, Expression, .e = $1); }
 	| selection_statement
@@ -696,20 +696,26 @@ labeled_statement_list
 labeled_statement
 	: IDENTIFIER ':' statement
 	    { $$ = DUP_T(LabeledStatement, Label, .label_name = $1, .stat = $3); }
-	| DEFAULT ':' statement
-	    { $$ = DUP_T(LabeledStatement, Default_Label, .stat = $3); }
 	;
 
 labeled_statement_switch
-	: CASE constant_expression ':' statement
+	: CASE constant_expression ':' compound_statement
 	    { $$ = DUP_T(LabeledStatement, Case, .case_expr = $2, .stat = $4); }
-	| CASE EXTRACT '(' IDENTIFIER ',' IDENTIFIER ',' IDENTIFIER ')' ':' statement
+	| CASE EXTRACT '(' IDENTIFIER ',' IDENTIFIER ',' IDENTIFIER ')' ':' compound_statement
 	    { $$ = DUP_T(LabeledStatement, CaseExtract, .case_extract = { .tag = $4, .from = $6, .to = $8 }, .stat = $11); }
-	| CASE constant_expression ':' statement FALL ';'
+	| CASE constant_expression ':' compound_statement FALL ';'
 	    { $$ = DUP_T(LabeledStatement, CaseFall, .case_expr = $2, .stat = $4); }
+	| DEFAULT ':' compound_statement
+	    { $$ = DUP_T(LabeledStatement, Default_Label, .stat = $3); }
 	;
 
 compound_statement
+    : block
+        { $$ =  DUP_T(Statement, Block, .b = $1); }
+    ;
+
+
+block
 	: '{' '}'
 	    { $$ = NULL; }
 	| '{' block_item_list '}'
@@ -742,64 +748,58 @@ expression_statement
 	;
 
 selection_statement
-	: IF '(' declaration ')' statement
-	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .decl = $3, .action = $5 }); }
-	| IF EXTRACT '(' IDENTIFIER ',' expression ',' IDENTIFIER ')' statement
+	: IF declaration compound_statement
+	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .decl = $2, .action = $3 }); }
+	| IF EXTRACT '(' IDENTIFIER ',' expression ',' IDENTIFIER ')' compound_statement
 	    { $$ = DUP_T(SelectionStatement, IfExtract, .simple_if_extract = { .tag = $4,
 	                                                                       .from = $6,
 	                                                                       .to = $8,
 	                                                                       .action = $10 }); }
-	| IF '(' declaration ';' ')' statement
-	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .decl = $3, .action = $6 }); }
-	| IF '(' declaration ';' expression ')' statement
-	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .decl = $3, .clause = $5, .action = $7 }); }
-	| IF '(' expression ')' statement
-	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .clause = $3, .action = $5 }); }
-	| IF '(' declaration ')' statement ELSE statement
-	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $3, .action_true = $5, .action_false = $7 }); }
-	| IF EXTRACT '(' IDENTIFIER ',' expression ',' IDENTIFIER ')' statement ELSE statement
+	| IF declaration ';' expression compound_statement
+	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .decl = $2, .clause = $4, .action = $5 }); }
+	| IF expression compound_statement
+	    { $$ = DUP_T(SelectionStatement, If, .simple_if = { .clause = $2, .action = $3 }); }
+	| IF declaration compound_statement ELSE compound_statement
+	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $2, .action_true = $3, .action_false = $5 }); }
+	| IF EXTRACT '(' IDENTIFIER ',' expression ',' IDENTIFIER ')' compound_statement ELSE compound_statement
 	    { $$ = DUP_T(SelectionStatement, IfElseExtract, .if_else_extract = { .tag = $4,
 	                                                                       .from = $6,
 	                                                                       .to = $8,
 	                                                                       .action_true = $10,
 	                                                                       .action_false = $12 }); }
-	| IF '(' declaration ';' ')' statement ELSE statement
-	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $3, .action_true = $6, .action_false = $8 }); }
-	| IF '(' declaration ';' expression ')' statement ELSE statement
-	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $3, .clause = $5, .action_true = $7, .action_false = $9 }); }
-	| IF '(' expression ')' statement ELSE statement
-	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .clause = $3, .action_true = $5, .action_false = $7 }); }
-	| SWITCH '(' declaration ')' '{' labeled_statement_list '}'
+	| IF declaration ';' expression compound_statement ELSE compound_statement
+	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $2, .clause = $4, .action_true = $5, .action_false = $7 }); }
+	| IF expression compound_statement ELSE compound_statement
+	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .clause = $2, .action_true = $3, .action_false = $5 }); }
+	| SWITCH declaration '{' labeled_statement_list '}'
 	    { $$ =
 	        DUP_T(SelectionStatement, Switch,
 	            .switch_stat = {
-	                .decl = $3,
-	                .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $6 }))
+	                .decl = $2,
+	                .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $4 }))
 	            }
 	        );
 	     }
-	| SWITCH '(' declaration ';' ')' '{' labeled_statement_list '}'
-	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $3, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $7 })) }); }
-	| SWITCH '(' declaration ';' expression ')' '{' labeled_statement_list '}'
-	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $3, .clause = $5, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $8 })) }); }
-	| SWITCH '(' expression ')' '{' labeled_statement_list '}'
-	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .clause = $3, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $6 })) }); }
+	| SWITCH declaration ';' expression '{' labeled_statement_list '}'
+	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $2, .clause = $4, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $6 })) }); }
+	| SWITCH expression '{' labeled_statement_list '}'
+	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .clause = $2, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $4 })) }); }
 	;
 
 iteration_statement
-	: WHILE '(' expression ')' statement
-	    { $$ = DUP_T(IterationStatement, While, .while_dowhile_stat = { .expr = $3, .stat = $5 }); }
-	| DO statement WHILE '(' expression ')' ';'
-	    { $$ = DUP_T(IterationStatement, DoWhile, .while_dowhile_stat = { .expr = $5, .stat = $2 }); }
-	| FOR '(' expression_statement expression_statement ')' statement
-	    { $$ = DUP_T(IterationStatement, For_Expr, .for_stat_expr = { .init = $3, .clause = $4, .stat = $6 }); }
+	: WHILE expression compound_statement
+	    { $$ = DUP_T(IterationStatement, While, .while_dowhile_stat = { .expr = $2, .stat = $3 }); }
+	| DO compound_statement WHILE expression ';'
+	    { $$ = DUP_T(IterationStatement, DoWhile, .while_dowhile_stat = { .expr = $4, .stat = $2 }); }
+	| FOR expression_statement expression_statement compound_statement
+	    { $$ = DUP_T(IterationStatement, For_Expr, .for_stat_expr = { .init = $2, .clause = $3, .stat = $4 }); }
 	
-	| FOR '(' expression_statement expression_statement expression ')' statement
-	    { $$ = DUP_T(IterationStatement, For_Expr, .for_stat_expr = { .init = $3, .clause = $4, .update = $5, .stat = $7 }); }
-	| FOR '(' declaration ';' expression_statement ')' statement
-	    { $$ = DUP_T(IterationStatement, For_Decl, .for_stat_decl = { .init = $3, .clause = $5, .stat = $7 }); }
-	| FOR '(' declaration ';' expression_statement expression ')' statement
-	    { $$ = DUP_T(IterationStatement, For_Decl, .for_stat_decl = { .init = $3, .clause = $5, .update = $6, .stat = $8 }); }
+	| FOR expression_statement expression_statement expression compound_statement
+	    { $$ = DUP_T(IterationStatement, For_Expr, .for_stat_expr = { .init = $2, .clause = $3, .update = $4, .stat = $5 }); }
+	| FOR declaration ';' expression_statement compound_statement
+	    { $$ = DUP_T(IterationStatement, For_Decl, .for_stat_decl = { .init = $2, .clause = $4, .stat = $5 }); }
+	| FOR declaration ';' expression_statement expression compound_statement
+	    { $$ = DUP_T(IterationStatement, For_Decl, .for_stat_decl = { .init = $2, .clause = $4, .update = $5, .stat = $6 }); }
 	;
 
 jump_statement

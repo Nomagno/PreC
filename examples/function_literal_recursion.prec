@@ -1,5 +1,5 @@
 c_include "stdio.h"
 
 i32 (&)(void) main = ${
-    printf("Factorial of 4: %d\n", <u32(&)(u32 x)>${if(x==0)return 1;else return x*__recurse(x-1);}(4));
+    printf("Factorial of 4: %d\n", <u32(&)(u32 x)>${return (x==0) ? 1 : x*__recurse(x-1);}(4));
 };

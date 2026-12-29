@@ -2,18 +2,20 @@ c_include "assert.h"
 c_include "stdio.h"
 
 u32 (&)(u32 a, u32 b, u32 res) mul = ${
-  if (a == 0)
+  if a == 0 {
     return res;
+  }
   loop(a-1, b, res+b);
 
   assert(!"If this part of the code is ever reached, an error will appear on screen");
 };
 
 i32 (&)(i32 a, i32 b) weird_fun = ${
-    if (a >= b)
+    if a >= b {
         return a+b;
-    else
+    } else {
         loop(a*b, a);
+    }
 };
 
 i32 (&)(void) main = ${
