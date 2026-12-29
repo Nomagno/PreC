@@ -1804,7 +1804,7 @@ struct Type *t_expr(struct Expr *x, struct Type *expected_type, bool inline_when
         p("%lf", x->fp_num);
         break;
     case Int:
-        p("%llu", (long long int)x->int_num);
+        p("%lld", (long long int)x->int_num);
         break;
     case UInt:
         p("%lluU", (long long unsigned)x->uint_num);

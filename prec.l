@@ -77,6 +77,7 @@ int real_line_number = -1;
 "continue"		{ count(); return(CONTINUE); }
 "default"		{ count(); return(DEFAULT); }
 "do"			{ count(); return(DO); }
+"then"			{ count(); return(THEN); }
 "else"			{ count(); return(ELSE); }
 "enum"			{ count(); return(ENUM); }
 "inline"		{ count(); return(INLINE); }
@@ -123,10 +124,11 @@ int real_line_number = -1;
 
 {L}({L}|{D})*		{ count(); yylval.identifier=strdup(yytext); return(IDENTIFIER); }
 
-0[xX]{H}+		{ count(); yylval.uint_constant = strtoull(yytext+2, NULL, 16); return(UINT_CONSTANT); }
-0[oO][0-7]+	    { count(); yylval.uint_constant = strtoull(yytext+2, NULL, 8);  return(UINT_CONSTANT); }
-0[bB][01]+		{ count(); yylval.uint_constant = strtoull(yytext+2, NULL, 2);  return(UINT_CONSTANT); }
-{D}+		    { count(); yylval.int_constant = strtoull(yytext, NULL, 10); return(INT_CONSTANT); }
+0[xX]{H}+		{ count(); yylval.uint_constant = strtoll(yytext+2, NULL, 16); return(UINT_CONSTANT); }
+0[oO][0-7]+	    { count(); yylval.uint_constant = strtoll(yytext+2, NULL, 8);  return(UINT_CONSTANT); }
+0[bB][01]+		{ count(); yylval.uint_constant = strtoll(yytext+2, NULL, 2);  return(UINT_CONSTANT); }
+\-{D}+        { count(); yylval.int_constant = -strtoll(yytext+1, NULL, 10); return(INT_CONSTANT); }
+{D}+        { count(); yylval.int_constant = strtoll(yytext, NULL, 10); return(INT_CONSTANT); }
 
 
 '(\\.|[^\\'\n])+'	{
