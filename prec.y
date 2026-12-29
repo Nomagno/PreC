@@ -91,7 +91,7 @@
 
 %type <var_decl> id_decl
 %type <var_list> var_list
-%type <type_definition> type_definition
+%type <type_definition> type_definition type_definition_basic
 %type <declaration> declaration
 %type <declaration_list> struct_declaration_list constdata_block
 
@@ -578,25 +578,24 @@ parameter_mandatory_name_declaration
 	    { $$ = DUP((struct TypeParam) { .type = NULL, .name = $1 }); }
 	;
 
+type_definition_basic
+    : TYPE STRUCT IDENTIFIER '=' '{' struct_declaration_list '}'
+        { $$ = DUP_T(TypeDefinition, NewStruct, .name = $3, .struct_decls = $6); }
+    | TYPE UNION IDENTIFIER  '=' '{' struct_declaration_list '}'
+        { $$ = DUP_T(TypeDefinition, NewUnion, .name = $3, .struct_decls = $6); }
+    | TYPE T_UNION IDENTIFIER  '=' '{' struct_declaration_list '}'
+        { $$ = DUP_T(TypeDefinition, NewTUnion, .name = $3, .struct_decls = $6); }
+    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list '}'
+        { $$ = DUP_T(TypeDefinition, NewEnum, .name = $3, .enum_vals = $6); }
+    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list ',' '}'
+        { $$ = DUP_T(TypeDefinition, NewEnum, .name = $3, .enum_vals = $6); }
+    ;
+
 type_definition
-    : TYPE STRUCT IDENTIFIER '=' '{' struct_declaration_list '}' ';'
-        { $$ = DUP_T(TypeDefinition, NewStruct, .struct_or_union_def = { .name = $3, .declarations = $6 }); }
-    | TYPE STRUCT IDENTIFIER '=' '{' struct_declaration_list '}' constdata_block ';'
-        { $$ = DUP_T(TypeDefinition, NewStruct, .struct_or_union_def = { .name = $3, .declarations = $6, .const_data = $8  }); }
-    | TYPE UNION IDENTIFIER  '=' '{' struct_declaration_list '}' ';'
-        { $$ = DUP_T(TypeDefinition, NewUnion, .struct_or_union_def = { .name = $3, .declarations = $6 }); }
-    | TYPE T_UNION IDENTIFIER  '=' '{' struct_declaration_list '}' ';'
-        { $$ = DUP_T(TypeDefinition, NewTUnion, .struct_or_union_def = { .name = $3, .declarations = $6 }); }
-    | TYPE T_UNION IDENTIFIER '=' '{' struct_declaration_list '}' constdata_block ';'
-        { $$ = DUP_T(TypeDefinition, NewTUnion, .struct_or_union_def = { .name = $3, .declarations = $6, .const_data = $8  }); }
-    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list '}' ';'
-        { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6 }); }
-    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list ',' '}' ';'
-        { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6 }); }
-    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list '}' constdata_block ';'
-        { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6, .const_data = $8 }); }
-    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list ',' '}' constdata_block ';'
-        { $$ = DUP_T(TypeDefinition, NewEnum, .enum_def = { .name = $3, .values = $6, .const_data = $9 }); }
+    : type_definition_basic ';'
+        { $$ = $1; }
+    | type_definition_basic constdata_block ';'
+        { $$ = $1; $$->const_data = $2; }
     ;
 
 constdata_block

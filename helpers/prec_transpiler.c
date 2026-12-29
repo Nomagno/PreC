@@ -2584,13 +2584,13 @@ void dispatch_constdata(char *type_name, struct DeclarationList *data, bool new_
 struct Type *getTypeFromTypeDefinition(struct TypeDefinition *tdef) {
     switch (tdef->tag) {
     case NewStruct:
-        return DUP_T(Type, Struct, .user_defined_type.tag_name = tdef->struct_or_union_def.name, .source_line = tdef->source_line);
+        return DUP_T(Type, Struct, .user_defined_type.tag_name = tdef->name, .source_line = tdef->source_line);
     case NewUnion:
-        return DUP_T(Type, Union, .user_defined_type.tag_name = tdef->struct_or_union_def.name, .source_line = tdef->source_line);
+        return DUP_T(Type, Union, .user_defined_type.tag_name = tdef->name, .source_line = tdef->source_line);
     case NewTUnion:
-        return DUP_T(Type, TUnion, .user_defined_type.tag_name = tdef->struct_or_union_def.name, .source_line = tdef->source_line);
+        return DUP_T(Type, TUnion, .user_defined_type.tag_name = tdef->name, .source_line = tdef->source_line);
     case NewEnum:
-        return DUP_T(Type, Enum, .user_defined_type.tag_name = tdef->enum_def.name, .source_line = tdef->source_line);
+        return DUP_T(Type, Enum, .user_defined_type.tag_name = tdef->name, .source_line = tdef->source_line);
     default:
         assert(!"Unknown type definition type");
         return NULL;
@@ -2613,28 +2613,28 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
     case NewTUnion:
     case NewUnion:
         if (tdef->tag == NewStruct) {
-            p("struct %s ", tdef->struct_or_union_def.name);
+            p("struct %s ", tdef->name);
         } else if (tdef->tag == NewTUnion) {
-            p("struct %s { ", tdef->struct_or_union_def.name);
+            p("struct %s { ", tdef->name);
             global_indent_level += 1;
             NEWLINE();
             set_src(tdef->source_line);
             tabs();
 
-            p("union PreCTUnion_%s ", tdef->struct_or_union_def.name);
+            p("union PreCTUnion_%s ", tdef->name);
         } else if (tdef->tag == NewUnion) {
-            p("union %s ", tdef->struct_or_union_def.name);
+            p("union %s ", tdef->name);
         }
 
         /*TRANSLATE STRUCT/UNION BLOCK*/
-        if (tdef->struct_or_union_def.declarations != NULL) {
+        if (tdef->struct_decls != NULL) {
             p("{");
             NEWLINE();
             global_indent_level += 1;
 
             /*Structs and unions can be forward declared:*/
 
-            struct DeclarationList *node = tdef->struct_or_union_def.declarations;
+            struct DeclarationList *node = tdef->struct_decls;
             REWIND_LIST(node);
             while (node != NULL) {
                 if (node->decl == NULL) {
@@ -2666,9 +2666,9 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
                     NEWLINE();
 
                     if (tunion_tags == NULL) {
-                        asprintf(&tunion_tags, "%s_%s", tdef->struct_or_union_def.name, var_node->decl->name);
+                        asprintf(&tunion_tags, "%s_%s", tdef->name, var_node->decl->name);
                     } else {
-                        asprintf(&tunion_tags, "%s, %s_%s", tunion_tags, tdef->struct_or_union_def.name, var_node->decl->name);
+                        asprintf(&tunion_tags, "%s, %s_%s", tunion_tags, tdef->name, var_node->decl->name);
                     }
 
                     var_node = var_node->next;
@@ -2691,7 +2691,7 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
                 NEWLINE();
 
                 set_src(tdef->source_line);
-                p("enum PreCTUnion_Tags_%s { %s } tag;", tdef->struct_or_union_def.name, tunion_tags);
+                p("enum PreCTUnion_Tags_%s { %s } tag;", tdef->name, tunion_tags);
                 NEWLINE();
 
                 set_src(tdef->source_line);
@@ -2702,15 +2702,15 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
         }
         break;
     case NewEnum:
-        p("enum %s ", tdef->enum_def.name);
+        p("enum %s ", tdef->name);
 
         /*TRANSLATE ENUM BLOCK*/
-        if (tdef->enum_def.values != NULL) {
+        if (tdef->enum_vals != NULL) {
             p("{");
             NEWLINE()
             global_indent_level += 1;
 
-            struct EnumeratorList *node = tdef->enum_def.values;
+            struct EnumeratorList *node = tdef->enum_vals;
             REWIND_LIST(node);
             while (node != NULL) {
                 set_src(node->val->source_line);
@@ -2747,38 +2747,38 @@ void t_typedefinition(struct TypeDefinition *tdef, bool top_level) {
 
 
     if (tdef->tag == NewStruct || tdef->tag == NewTUnion || tdef->tag == NewUnion) {
-        struct DeclarationList *node_regulardata = tdef->struct_or_union_def.declarations;
-        struct DeclarationList *node_constdata = tdef->struct_or_union_def.const_data;
+        struct DeclarationList *node_regulardata = tdef->struct_decls;
+        struct DeclarationList *node_constdata = tdef->const_data;
 
-        if (tdef->struct_or_union_def.name && node_regulardata) {
+        if (tdef->name && node_regulardata) {
             // TODO:
             //  If the entry already exists and has null regulardata, we are definitely trying to
             // obscure an external struct type defined in C with constdata defined in PreC.
             // Perhaps error out?
             // TypeTablePtr entry = fetch_type(type_table, type_name);
 
-            push_type(type_table, tdef->struct_or_union_def.name,
+            push_type(type_table, tdef->name,
                         node_regulardata, NULL,
                         top_level, global_scope_level);
 
             if (node_constdata != NULL) {
                 set_src(node_constdata->source_line);
-                dispatch_constdata(tdef->struct_or_union_def.name, node_constdata, true /*new_type*/, top_level);
+                dispatch_constdata(tdef->name, node_constdata, true /*new_type*/, top_level);
             }
         }
     } else if (tdef->tag == NewEnum) {
-        struct DeclarationList *node_constdata = tdef->enum_def.const_data;
+        struct DeclarationList *node_constdata = tdef->const_data;
 
-        if (tdef->enum_def.name) {
+        if (tdef->name) {
             // TypeTablePtr entry = fetch_type(type_table, type_name);
 
-            push_type(type_table, tdef->enum_def.name,
+            push_type(type_table, tdef->name,
                         NULL, NULL,
                         top_level, global_scope_level);
 
             if (node_constdata != NULL) {
                 set_src(node_constdata->source_line);
-                dispatch_constdata(tdef->enum_def.name, node_constdata, true /*new_type*/, top_level);
+                dispatch_constdata(tdef->name, node_constdata, true /*new_type*/, top_level);
             }
         }
     }

@@ -273,18 +273,13 @@ enum TypeDefinitionSort {
 struct TypeDefinition {
     enum TypeDefinitionSort tag;
     union {
-        struct {
-            char *name;
-            struct DeclarationList *declarations;
-            struct DeclarationList *const_data;
-        } struct_or_union_def;
-
-        struct {
-            char *name;
-            struct EnumeratorList *values;
-            struct DeclarationList *const_data;
-        } enum_def;
+        struct DeclarationList *struct_decls;
+        struct EnumeratorList *enum_vals;
     };
+
+    char *name;
+    struct DeclarationList *const_data;
+
     unsigned source_line;
 };
 
