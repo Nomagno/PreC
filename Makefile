@@ -12,7 +12,9 @@ install: main
 	echo "preCC installed to ~/.local/bin/precc, with auxiliary file ~/.local/bin/prec_internal"
 
 clean:
-	rm -rf *.prec.c a.out *.o examples/a.out examples/*.o build/
+	rm -rf *.prec.c *.preh.h a.out a.out \
+	examples/*.prec.c examples/*.preh.h examples/a.out \
+	build/ 
 
 
 build/prec_internal: prec_main.c build/prec.tab.c build/prec.tab.h build/lex.yy.c helpers/*.c helpers/*.h

@@ -1,6 +1,6 @@
 *.prec.c
+*.preh.h
 a.out
 *.o
 examples/a.out
-examples/*.o
 build/
