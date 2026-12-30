@@ -17,10 +17,8 @@ i32 (&)(void) main = $
     tuple(tuple(i32)) var2
 
     switch 0 of
-        case var2.k:
-            ;
-        case var2._0.k:
-            ;
+        case var2.k: {}
+        case var2._0.k: {}
 
     var2.k
     var2._0

@@ -1,51 +1,43 @@
 type t_union A is
-    i32 dog;
-    f32 cat;
+    i32 dog
+    f32 cat
 
 
 c_include "stdio.h"
 
-i32 (&)(void) main = ${
-    t_union A bob = TAG_WRAP(A, cat, 30.56);
+i32 (&)(void) main = $
+    t_union A bob = TAG_WRAP(A, cat, 30.56)
 
     t_union A & bobi = &bob;
 
-    switch (bobi->tag) of {
-    case extract(dog, bobi, s): {
-        // Because bobi is a const pointer, we also get a const pointer to the data
-        printf("%d\n", ^s);
-    }
-    case extract(cat, bobi, s): {
-        printf("%f\n", ^s);
-    }
-    default: {
-        printf("UNHANDLED CASE IN UNION A\n");
-    }
-    }
+    switch (bobi->tag) of
+        case extract(dog, bobi, s):
+            // Because bobi is a const pointer, we also get a const pointer to the data
+            printf("%d\n", ^s)
+        case extract(cat, bobi, s):
+            printf("%f\n", ^s)
+        default:
+            printf("UNHANDLED CASE IN UNION A\n");
 
-    switch (bob.tag) of {
-    case extract(dog, bob, s): {
-        printf("%d\n", s);
-    }
-    case extract(cat, bob, s): {
-        printf("%f\n", s);
-    }
-    default: {
-        printf("UNHANDLED CASE IN UNION A\n");
-    }
-    }
+    switch (bob.tag) of
+        case extract(dog, bob, s):
+            printf("%d\n", s)
+        case extract(cat, bob, s):
+            printf("%f\n", s)
+        default:
+            printf("UNHANDLED CASE IN UNION A\n")
 
-    if extract(cat, &bob, s) then {
-        printf("%f\n", ^s);
-    }
+    if extract(cat, &bob, s)
+    then
+        printf("%f\n", ^s)
 
-    mut t_union A lun = TAG_WRAP(A, dog, 99);
-    t_union A mut & luna = &lun;
-    if extract(dog, luna, s) then {
+    mut t_union A lun = TAG_WRAP(A, dog, 99)
+    t_union A mut & luna = &lun
+
+    if extract(dog, luna, s)
+    then
         // Because luna is a mutable pointer, we also get a mutable pointer to the data
-        ^s = 7;
-        printf("%d\n", ^s);
-    } else {
-        printf("NOT A DOG SO NOT PRINTING\n");
-    }
-};
+        ^s = 7
+        printf("%d\n", ^s)
+    else
+        printf("NOT A DOG SO NOT PRINTING\n")

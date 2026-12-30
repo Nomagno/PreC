@@ -112,8 +112,8 @@
 
 %type <arg_list> argument_expression_list
 
-%type <block> block
-%type <block_list> labeled_statement_list
+%type <block> block switch_statement_body
+%type <block_list> switch_statement_list
 %type <block_list> block_item_list
 %type <block_item> block_item
 
@@ -688,8 +688,8 @@ c_define_statement
     ;
 
 
-labeled_statement_list
-	: labeled_statement
+switch_statement_list
+	: labeled_statement_switch
 	    { $$ =
 	        DUP(
 	            (struct BlockList){
@@ -700,22 +700,18 @@ labeled_statement_list
 	            }
 	        );
 	    }
-	| labeled_statement_list labeled_statement
+	| switch_statement_list labeled_statement_switch
 	    { $1->next = DUP((struct BlockList){ .item = DUP_T(BlockItem, Statement, .stat = DUP_T(Statement, Labeled, .l = $2)), .prev = $1, .next = NULL }); $$ = $1->next; }
-	| labeled_statement_switch
-	    { $$ =
-	        DUP(
-	            (struct BlockList){
-	                .item = DUP_T(BlockItem, Statement,
-	                    .stat = DUP_T(Statement, Labeled, .l = $1)
-	                ),
-	                .next = NULL
-	            }
-	        );
-	    }
-	| labeled_statement_list labeled_statement_switch
-	    { $1->next = DUP((struct BlockList){ .item = DUP_T(BlockItem, Statement, .stat = DUP_T(Statement, Labeled, .l = $2)), .prev = $1, .next = NULL }); $$ = $1->next; }
+	| switch_statement_list ';' labeled_statement_switch
+	    { $1->next = DUP((struct BlockList){ .item = DUP_T(BlockItem, Statement, .stat = DUP_T(Statement, Labeled, .l = $3)), .prev = $1, .next = NULL }); $$ = $1->next; }
 	;
+
+switch_statement_body
+    : '{' switch_statement_list  '}'
+        { $$ = DUP((struct Block){ .contents = $2 }); }
+    | '{' switch_statement_list ';' '}'
+        { $$ = DUP((struct Block){ .contents = $2 }); }
+    ;
 
 labeled_statement
 	: IDENTIFIER LABELS statement
@@ -795,19 +791,19 @@ selection_statement
 	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $2, .clause = $4, .action_true = $6, .action_false = $8 }); }
 	| IF expression then_keyword compound_statement ELSE compound_statement
 	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .clause = $2, .action_true = $4, .action_false = $6 }); }
-	| SWITCH declaration of_keyword '{' labeled_statement_list '}'
+	| SWITCH declaration of_keyword switch_statement_body
 	    { $$ =
 	        DUP_T(SelectionStatement, Switch,
 	            .switch_stat = {
 	                .decl = $2,
-	                .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $5 }))
+	                .block = DUP_T(Statement, Block, .b = $4)
 	            }
 	        );
 	     }
-	| SWITCH declaration ';' expression of_keyword '{' labeled_statement_list '}'
-	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $2, .clause = $4, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $7 })) }); }
-	| SWITCH expression of_keyword '{' labeled_statement_list '}'
-	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .clause = $2, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $5 })) }); }
+	| SWITCH declaration ';' expression of_keyword switch_statement_body
+	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $2, .clause = $4, .block = DUP_T(Statement, Block, .b = $6)}); }
+	| SWITCH expression of_keyword switch_statement_body
+	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .clause = $2, .block = DUP_T(Statement, Block, .b = $4)}); }
 	;
 
 iteration_statement

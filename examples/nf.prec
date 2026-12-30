@@ -16,7 +16,7 @@ extern void (&)(u8 mut & dest, Cell& src, u32 len)
 
 #define CodeType (enum codetype)
 //32 bits
-type enum codetype is
+type enum codetype is {
     t_unknown_label=0,
     t_nop=1,
     t_primitive=2,
@@ -30,10 +30,10 @@ type enum codetype is
     t_end=10,
     t_end_notailcall=11,
     t_execute=12
-
+ }
 
 #define Ctx (struct ctx)
-type struct ctx = {
+type struct ctx is {
     Cell dstack_ptr;
     Cell fstack_ptr;
     Cell flags_ptr;
@@ -65,13 +65,12 @@ type struct ctx = {
 
 #define forthFunc (void (&)(Ctx mut &))
 #define PrimitiveData (struct primitivedata)
-type struct primitivedata = {
-    forthFunc func;
-    bool priority;
-    bool forbid_tco;
-    bool allow_interpret;
-    u8& name;
-};
+type struct primitivedata is
+    forthFunc func
+    bool priority
+    bool forbid_tco
+    bool allow_interpret
+    u8& name
 
 #define PRIM_NUM 256
 extern PrimitiveData[PRIM_NUM] primTable;

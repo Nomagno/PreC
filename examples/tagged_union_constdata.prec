@@ -5,7 +5,7 @@ constdata
     f32 (&)(Self& self, Self& other) add = $
         mut f32 retval = 0.0;
 
-        switch self->tag of {
+        switch self->tag of
             case extract(cat, self, e):
                 retval += ^e
             case extract(dog, self, e):
