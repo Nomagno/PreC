@@ -32,14 +32,15 @@ bool just_newline = false;
 #define TOKENQ_SIZE 4096
 #define PUSH_TOKEN(_token) { tokenq[tokentail] = _token; tokentail += 1; }
 
+#define DEBUG false
 
 #define EMIT_TOKEN() \
 if (tokenhead != tokentail) { \
     just_newline = false; \
     if (tokentail - tokenhead == 1) { \
-        fprintf(stderr, "%s\n", yytext); \
+        if (DEBUG) fprintf(stderr, "%s\n", yytext); \
     } else { \
-        fprintf(stderr, "%c\n", tokenq[tokenhead]); \
+        if (DEBUG) fprintf(stderr, "%c\n", tokenq[tokenhead]); \
     } \
     just_newline = false; \
     return tokenq[tokenhead++]; \
@@ -63,16 +64,16 @@ if (tokenhead != tokentail) { \
             (column < EXTRACT_INDENT_MASK(lstack[lhead]))) { \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
-        fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
         lhead -= 1; \
     } \
-    if (lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT_MASK(lstack[lhead]), column); \
-    else fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
+    if (DEBUG && lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT_MASK(lstack[lhead]), column); \
+    else if (DEBUG) fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
 }
 
 #define HANDLE_LAYOUT(_token) \
 { \
-    if (_token == '{' && lhead >= 0 && (lstack[lhead]&0x3FF) != 999) { \
+    if (_token == '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999) { \
         lhead -= 1; \
     } else if (just_newline && _token != '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column < (lstack[lhead] >> 10)) { \
         PUSH_TOKEN('{'); \
@@ -82,13 +83,20 @@ if (tokenhead != tokentail) { \
     } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column > (lstack[lhead] >> 10)) { \
         PUSH_TOKEN('{'); \
         lstack[lhead] = column; \
-    } else if ((just_newline || _token == ELSE) && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && (column < lstack[lhead] || _token == ELSE)) { \
+    } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && (column < lstack[lhead])) { \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
         just_newline = false; \
-        fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
         lhead -= 1; \
         CLOSE_SCOPES(_token); \
+    } else if (_token == ELSE && lhead >= 0 && (lstack[lhead]&0x3FF) != 999) { \
+        CLOSE_SCOPES(_token); \
+        PUSH_TOKEN(';'); \
+        PUSH_TOKEN('}'); \
+        just_newline = false; \
+        if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        lhead -= 1; \
     } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && column == lstack[lhead]) { \
         PUSH_TOKEN(';'); \
         just_newline = false; \
@@ -170,11 +178,15 @@ if (tokenhead != tokentail) { \
 "case"			{ RETURN(CASE); }
 "mut"			{ RETURN(MUT); }
 "continue"		{ RETURN(CONTINUE); }
-"default"		{ RETURN_LAYOUT_BLOCK(DEFAULT); }
+"default"		{ RETURN(DEFAULT); }
 "do"			{ RETURN_LAYOUT_BLOCK(DO); }
 "then"			{ RETURN_LAYOUT_BLOCK(THEN); }
+"of"			{ RETURN_LAYOUT_BLOCK(OF); }
 "else"			{ RETURN_LAYOUT_BLOCK(ELSE); }
 "$"             { RETURN_LAYOUT_BLOCK('$'); }
+":"             { RETURN_LAYOUT_BLOCK(':'); }
+"ifnot"         { RETURN(IFNOT); }
+"labels"         { RETURN(LABELS); }
 "enum"			{ RETURN(ENUM); }
 "inline"		{ RETURN(INLINE); }
 "extern"		{ RETURN(EXTERN); }
@@ -232,6 +244,8 @@ if (tokenhead != tokentail) { \
     /*L'(\\.|[^\\'\n])+' { ... }*/
                      yylval.int_constant = *(yytext+1); RETURN(INT_CONSTANT); }
 
+\-{D}*"."{D}+{E}?	{ yylval.float_constant = -atof(yytext+1); RETURN(FLOAT_CONSTANT); }
+\-{D}+"."{D}*{E}?	{ yylval.float_constant = -atof(yytext+1); RETURN(FLOAT_CONSTANT); }
 {D}*"."{D}+{E}?	    { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
 {D}+"."{D}*{E}?	    { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
 0[xX]{H}+{P}	    { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
@@ -256,7 +270,6 @@ L?\"(\\.|[^\\"\n])*\"	{ yylval.string_literal=strdup(yytext); RETURN(STRING_LITE
 ("{")	{ RETURN('{'); }
 ("}")	{ RETURN('}'); }
 ","		{ RETURN(','); }
-":"		{ RETURN(':'); }
 "+="	{ RETURN(ASSIGN_ADDITION); }
 "="		{ RETURN('='); }
 "("		{ RETURN('('); }

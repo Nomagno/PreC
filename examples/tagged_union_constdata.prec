@@ -5,7 +5,7 @@ type t_union Animal = {
     f32 (&)(Self& self, Self& other) add = ${
         mut f32 retval = 0.0;
 
-        switch(self->tag) {
+        switch(self->tag) of {
         case extract(cat, self, e): {
             retval += ^e;
         }
@@ -14,7 +14,7 @@ type t_union Animal = {
         }
         }
 
-        switch(other->tag) {
+        switch(other->tag) of {
         case extract(cat, other, e): {
             retval += ^e;
         }

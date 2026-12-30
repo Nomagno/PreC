@@ -83,7 +83,7 @@
     uintmax_t uint_constant;
 }
 
-%type <expression> primary_expression postfix_expression unary_expression cast_expression
+%type <expression> numeric_expression primary_expression postfix_expression unary_expression cast_expression
 %type <expression> arithmetic_expression conditional_expression
 %type <expression> assignment_expression non_comma_expression expression
 
@@ -160,7 +160,7 @@
 %left AS
 %right '&' '^' '!' '~' NOT
 
-%token CASE DEFAULT IF THEN OF ELSE SWITCH WHILE DO FOR GOTO LOOP CONTINUE BREAK FALL RETURN
+%token CASE DEFAULT IF THEN OF ELSE SWITCH WHILE DO FOR GOTO LOOP CONTINUE BREAK FALL RETURN IFNOT LABELS
 
 %start top_level
 
@@ -170,11 +170,14 @@
 then_keyword
     : THEN
     | ';' THEN
-    | OF
+    ;
+
+of_keyword
+    : OF
     | ';' OF
     ;
 
-primary_expression
+numeric_expression
 	: IDENTIFIER
 	    { $$ = DUP_T(Expr, Identifier, .identifier = $1); }
 	| INT_CONSTANT
@@ -183,11 +186,17 @@ primary_expression
 	    { $$ = DUP_T(Expr, UInt, .uint_num = $1); }
 	| FLOAT_CONSTANT
 	    { $$ = DUP_T(Expr, Float, .fp_num = $1); }
-	| string_literal_list
-	    { $$ = DUP_T(Expr, String, .string = $1); }
+	;
+
+primary_expression
+    : numeric_expression
+        { $$ = $1; }
 	| '(' expression ')'
 	    { $$ = $2; }
-	;
+    | string_literal_list
+        { $$ = DUP_T(Expr, String, .string = $1); }
+    ;
+
 
 string_literal_list
     : STRING_LITERAL
@@ -315,7 +324,7 @@ arithmetic_expression
 conditional_expression
 	: arithmetic_expression
 	    { $$ = $1; }
-	| arithmetic_expression '?' expression ':' arithmetic_expression
+	| arithmetic_expression '?' expression IFNOT arithmetic_expression
 	    { $$ = DUP_T(Expr, Ternary, .ternary = { .cond = $1, .if_true = $3, .if_false = $5 }); }
 	;
 
@@ -332,6 +341,8 @@ assignment_expression
 	    { $$ = BIN_EXPR(AssignAdd, $1, $3) }
 	| unary_expression '=' assignment_expression
 	    { $$ = BIN_EXPR(Assign, $1, $3) }
+	| unary_expression numeric_expression
+	    { $$ = BIN_EXPR(Add, $1, $2) }
 	;
 
 non_comma_expression
@@ -343,8 +354,6 @@ expression
 	    { $$ = $1; }
 	| expression ',' non_comma_expression
 	    { $$ = BIN_EXPR(Sequence, $1, $3) }
-	| expression INT_CONSTANT
-	    { $$ = BIN_EXPR(Add, $1, DUP_T(Expr, Int, .int_num = $2)) }
 	;
 
 
@@ -670,9 +679,9 @@ c_include_statement
 	;
 
 c_define_statement
-    : C_DEFINE IDENTIFIER ':' expression ';'
+    : C_DEFINE IDENTIFIER '=' expression ';'
         {$$ = DUP((struct CDefineStatement){ .parameters = NULL, .macro_name = $2, .macro_value = $4});}
-    | C_DEFINE IDENTIFIER '(' argument_expression_list ')' ':' expression ';'
+    | C_DEFINE IDENTIFIER '(' argument_expression_list ')' '=' expression ';'
         {$$ = DUP((struct CDefineStatement){ .parameters = $4, .macro_name = $2, .macro_value = $7});}
     ;
 
@@ -707,18 +716,18 @@ labeled_statement_list
 	;
 
 labeled_statement
-	: IDENTIFIER ':' statement
+	: IDENTIFIER LABELS statement
 	    { $$ = DUP_T(LabeledStatement, Label, .label_name = $1, .stat = $3); }
 	;
 
 labeled_statement_switch
-	: CASE constant_expression then_keyword compound_statement
+	: CASE constant_expression ':' compound_statement
 	    { $$ = DUP_T(LabeledStatement, Case, .case_expr = $2, .stat = $4); }
-	| CASE EXTRACT '(' IDENTIFIER ',' IDENTIFIER ',' IDENTIFIER ')' then_keyword compound_statement
+	| CASE EXTRACT '(' IDENTIFIER ',' IDENTIFIER ',' IDENTIFIER ')' ':' compound_statement
 	    { $$ = DUP_T(LabeledStatement, CaseExtract, .case_extract = { .tag = $4, .from = $6, .to = $8 }, .stat = $11); }
-	| CASE constant_expression then_keyword compound_statement FALL ';'
+	| CASE constant_expression ':' compound_statement FALL ';'
 	    { $$ = DUP_T(LabeledStatement, CaseFall, .case_expr = $2, .stat = $4); }
-	| DEFAULT then_keyword compound_statement
+	| DEFAULT ':' compound_statement
 	    { $$ = DUP_T(LabeledStatement, Default_Label, .stat = $3); }
 	;
 
@@ -784,7 +793,7 @@ selection_statement
 	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $2, .clause = $4, .action_true = $6, .action_false = $8 }); }
 	| IF expression then_keyword compound_statement ELSE compound_statement
 	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .clause = $2, .action_true = $4, .action_false = $6 }); }
-	| SWITCH declaration then_keyword '{' labeled_statement_list '}'
+	| SWITCH declaration of_keyword '{' labeled_statement_list '}'
 	    { $$ =
 	        DUP_T(SelectionStatement, Switch,
 	            .switch_stat = {
@@ -793,9 +802,9 @@ selection_statement
 	            }
 	        );
 	     }
-	| SWITCH declaration ';' expression then_keyword '{' labeled_statement_list '}'
+	| SWITCH declaration ';' expression of_keyword '{' labeled_statement_list '}'
 	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $2, .clause = $4, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $7 })) }); }
-	| SWITCH expression then_keyword '{' labeled_statement_list '}'
+	| SWITCH expression of_keyword '{' labeled_statement_list '}'
 	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .clause = $2, .block = DUP_T(Statement, Block, .b = DUP((struct Block){ .contents = $5 })) }); }
 	;
 

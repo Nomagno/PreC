@@ -39,7 +39,7 @@ i32 (&)(void) main = ${
 
     counter = counter + 1;
 
-    if counter < 20 {
+    if counter < 20 then {
         getmain()();
     }
 };

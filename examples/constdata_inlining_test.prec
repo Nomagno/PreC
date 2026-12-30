@@ -13,7 +13,7 @@ type struct A = {
 i32 & x = &A.y;
 
 i32 (&)(void) main = ${
-    switch(5) {
+    switch(5) of {
         case 1: {
             return 0;
         }

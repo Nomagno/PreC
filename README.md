@@ -1,5 +1,6 @@
 # What's Pretzy?
 Pretzy's a silly experiment that attempts to add Haskell-style layout rules to the PreC core, and eventually AST-based macros.
+See `examples/pretzy_syntax_test.pre` for an idiomatic example, though all of the examples compile.
 
 # The PreC programming language
 PreC, short for **Pre**processable **C**, is a simplified version of C99. The syntax and semantics are meant to play far nicer with the C preprocessor than C itself, hence allowing to write macros much easier.

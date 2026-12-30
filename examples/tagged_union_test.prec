@@ -10,7 +10,7 @@ i32 (&)(void) main = ${
 
     t_union A & bobi = &bob;
 
-    switch (bobi->tag) {
+    switch (bobi->tag) of {
     case extract(dog, bobi, s): {
         // Because bobi is a const pointer, we also get a const pointer to the data
         printf("%d\n", ^s);
@@ -23,7 +23,7 @@ i32 (&)(void) main = ${
     }
     }
 
-    switch (bob.tag) {
+    switch (bob.tag) of {
     case extract(dog, bob, s): {
         printf("%d\n", s);
     }
@@ -35,13 +35,13 @@ i32 (&)(void) main = ${
     }
     }
 
-    if extract(cat, &bob, s) {
+    if extract(cat, &bob, s) then {
         printf("%f\n", ^s);
     }
 
     mut t_union A lun = TAG_WRAP(A, dog, 99);
     t_union A mut & luna = &lun;
-    if extract(dog, luna, s) {
+    if extract(dog, luna, s) then {
         // Because luna is a mutable pointer, we also get a mutable pointer to the data
         ^s = 7;
         printf("%d\n", ^s);
