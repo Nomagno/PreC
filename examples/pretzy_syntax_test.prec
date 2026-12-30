@@ -1,0 +1,22 @@
+c_include "stdio.h"
+
+// Global function
+i32 (&)(void) main =
+$
+    for
+        mut i32 i = 0; i < 5; i += 1
+    then
+        printf("%d\n", i)
+
+    if 2 > 4
+    then
+        return 3
+
+    if 4 > 4
+    then
+        if 5 then { return 4; } else return 50
+    else
+        return 5
+;
+// Different global variable
+i32 a = 0;

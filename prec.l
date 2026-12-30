@@ -9,6 +9,7 @@ P                       ([Pp][+-]?{D}+)
 
 %{
 #include <stdio.h>
+#include <stdbool.h>
 
 // Relative path from the build/ directory
 #include "../helpers/prec_ast.h"
@@ -26,22 +27,90 @@ int column = 0;
 char *last_preprocessor_file_name = NULL;
 int real_line_number = -1;
 
+bool just_newline = false;
+
 #define TOKENQ_SIZE 4096
-#define PUSHTOKEN(_token) { tokenq[tokentail] = _token; tokentail += 1; }
-#define RETURN(_token) {  PUSHTOKEN(_token); RETURN_TOKEN();  }
-#define RETURN_LAYOUT_BLOCK(_token) { PUSHTOKEN(_token); RETURN_TOKEN(); }
-#define RETURN_TOKEN() if (tokenhead != tokentail) { return tokenq[tokenhead++]; }
+#define PUSH_TOKEN(_token) { tokenq[tokentail] = _token; tokentail += 1; }
+
+
+#define EMIT_TOKEN() \
+if (tokenhead != tokentail) { \
+    just_newline = false; \
+    if (tokentail - tokenhead == 1) { \
+        fprintf(stderr, "%s\n", yytext); \
+    } else { \
+        fprintf(stderr, "%c\n", tokenq[tokenhead]); \
+    } \
+    just_newline = false; \
+    return tokenq[tokenhead++]; \
+}
+
+#define RETURN_LAYOUT_BLOCK(_token) \
+{ \
+    HANDLE_LAYOUT(_token); \
+    lhead += 1; \
+    lstack[lhead] = (column << 10) | 999; \
+    PUSH_TOKEN(_token); \
+    count(); \
+    EMIT_TOKEN(); \
+}
+
+#define EXTRACT_INDENT_MASK(_x) ((((_x)&0x3FF) == 999) ? ((_x) >> 10) : (_x))
+
+#define CLOSE_SCOPES(_token) \
+{ \
+    while (lhead >= 0 && \
+            (column < EXTRACT_INDENT_MASK(lstack[lhead]))) { \
+        PUSH_TOKEN(';'); \
+        PUSH_TOKEN('}'); \
+        fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        lhead -= 1; \
+    } \
+    if (lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT_MASK(lstack[lhead]), column); \
+    else fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
+}
+
+#define HANDLE_LAYOUT(_token) \
+{ \
+    if (_token == '{' && lhead >= 0 && (lstack[lhead]&0x3FF) != 999) { \
+        lhead -= 1; \
+    } else if (just_newline && _token != '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column < (lstack[lhead] >> 10)) { \
+        PUSH_TOKEN('{'); \
+        PUSH_TOKEN('}'); \
+        lhead -= 1; \
+        CLOSE_SCOPES(_token); \
+    } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column > (lstack[lhead] >> 10)) { \
+        PUSH_TOKEN('{'); \
+        lstack[lhead] = column; \
+    } else if ((just_newline || _token == ELSE) && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && (column < lstack[lhead] || _token == ELSE)) { \
+        PUSH_TOKEN(';'); \
+        PUSH_TOKEN('}'); \
+        just_newline = false; \
+        fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        lhead -= 1; \
+        CLOSE_SCOPES(_token); \
+    } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && column == lstack[lhead]) { \
+        PUSH_TOKEN(';'); \
+        just_newline = false; \
+    } \
+}
+
+#define RETURN(_token) { HANDLE_LAYOUT(_token); PUSH_TOKEN(_token); count(); EMIT_TOKEN(); }
 
 %}
 
 %%
+    static int lstack[100];
+    static int lhead = -1;
+    
+
     static int tokenq[TOKENQ_SIZE];
     static unsigned tokenhead = 0;
     static unsigned tokentail = 0;
 
-    fprintf(stderr, "%d %d\n", tokenhead, tokentail);
-
     if (tokenhead >= TOKENQ_SIZE/2) {
+        // the contents of lstack are the indent level the block starts at
+
         // from: https://stackoverflow.com/questions/42434603/how-can-flex-return-multiple-terminals-at-one-time
 
         // This code will be executed each time `yylex` is called, before
@@ -52,6 +121,8 @@ int real_line_number = -1;
         tokentail = tokentail-tokenhead;
         tokenhead = 0;
     }
+
+    EMIT_TOKEN();
 
 "/*"			{ comment(); }
 "//"[^\n]*              { /* consume //-comment */ }
@@ -88,125 +159,125 @@ int real_line_number = -1;
 }
 
 
-"c_include"    { count(); RETURN(C_INCLUDE); }
-"c_define"    { count(); RETURN(C_DEFINE); }
-"bnot"		    { count(); RETURN(NOT); }
-"band"		    { count(); RETURN(AND); }
-"bxor"	    	{ count(); RETURN(XOR); }
-"bor"    		{ count(); RETURN(OR); }
-"break"			{ count(); RETURN(BREAK); }
-"fall"			{ count(); RETURN(FALL); }
-"case"			{ count(); RETURN(CASE); }
-"mut"			{ count(); RETURN(MUT); }
-"continue"		{ count(); RETURN(CONTINUE); }
-"default"		{ count(); RETURN_LAYOUT_BLOCK(DEFAULT); }
-"do"			{ count(); RETURN_LAYOUT_BLOCK(DO); }
-"then"			{ count(); RETURN_LAYOUT_BLOCK(THEN); }
-"else"			{ count(); RETURN_LAYOUT_BLOCK(ELSE); }
-"enum"			{ count(); RETURN(ENUM); }
-"inline"		{ count(); RETURN(INLINE); }
-"extern"		{ count(); RETURN(EXTERN); }
-"for"			{ count(); RETURN(FOR); }
-"loop"			{ count(); RETURN(LOOP); }
-"goto"			{ count(); RETURN(GOTO); }
-"if"			{ count(); RETURN(IF); }
-"restrict"		{ count(); RETURN(RESTRICT); }
-"return"		{ count(); RETURN(RETURN); }
-"as"		    { count(); RETURN(AS); }
-"countof"		{ count(); RETURN(COUNTOF); }
-"sizeof"		{ count(); RETURN(SIZEOF); }
-"tuple"		{ count(); RETURN(TUPLE); }
-"typeof"		{ count(); RETURN(TYPEOF); }
-"static"		{ count(); RETURN(STATIC); }
-"type"		{ count(); RETURN(TYPE); }
-"struct"		{ count(); RETURN(STRUCT); }
-"constdata"		{ count(); RETURN(CONSTDATA); }
-"unique"		{ count(); RETURN(UNIQUE); }
-"local"		    { count(); RETURN(LOCAL); }
-"switch"		{ count(); RETURN(SWITCH); }
-"extract"		{ count(); RETURN(EXTRACT); }
-"t_union"		{ count(); RETURN(T_UNION); }
-"union"			{ count(); RETURN(UNION); }
-"volatile"		{ count(); RETURN(VOLATILE); }
-"while"			{ count(); RETURN(WHILE); }
-"bool"			{ count(); RETURN(BOOL); }
-"uptr"			{ count(); RETURN(UPTR); }
-"iptr"			{ count(); RETURN(IPTR); }
-"u8"			{ count(); RETURN(U8); }
-"i8"			{ count(); RETURN(I8); }
-"u16"			{ count(); RETURN(U16); }
-"i16"			{ count(); RETURN(I16); }
-"u32"			{ count(); RETURN(U32); }
-"i32"			{ count(); RETURN(I32); }
-"u64"			{ count(); RETURN(U64); }
-"i64"			{ count(); RETURN(I64); }
-"f32"			{ count(); RETURN(F32); }
-"f64"			{ count(); RETURN(F64); }
-"void"			{ count(); RETURN(VOID); }
-"Self"			{ count(); RETURN(SELF); }
-"VarType"		{ count(); RETURN(VARTYPE); }
+"c_include"    { RETURN(C_INCLUDE); }
+"c_define"    { RETURN(C_DEFINE); }
+"bnot"		    { RETURN(NOT); }
+"band"		    { RETURN(AND); }
+"bxor"	    	{ RETURN(XOR); }
+"bor"    		{ RETURN(OR); }
+"break"			{ RETURN(BREAK); }
+"fall"			{ RETURN(FALL); }
+"case"			{ RETURN(CASE); }
+"mut"			{ RETURN(MUT); }
+"continue"		{ RETURN(CONTINUE); }
+"default"		{ RETURN_LAYOUT_BLOCK(DEFAULT); }
+"do"			{ RETURN_LAYOUT_BLOCK(DO); }
+"then"			{ RETURN_LAYOUT_BLOCK(THEN); }
+"else"			{ RETURN_LAYOUT_BLOCK(ELSE); }
+"$"             { RETURN_LAYOUT_BLOCK('$'); }
+"enum"			{ RETURN(ENUM); }
+"inline"		{ RETURN(INLINE); }
+"extern"		{ RETURN(EXTERN); }
+"for"			{ RETURN(FOR); }
+"loop"			{ RETURN(LOOP); }
+"goto"			{ RETURN(GOTO); }
+"if"			{ RETURN(IF); }
+"restrict"		{ RETURN(RESTRICT); }
+"return"		{ RETURN(RETURN); }
+"as"		    { RETURN(AS); }
+"countof"		{ RETURN(COUNTOF); }
+"sizeof"		{ RETURN(SIZEOF); }
+"tuple"		{ RETURN(TUPLE); }
+"typeof"		{ RETURN(TYPEOF); }
+"static"		{ RETURN(STATIC); }
+"type"		{ RETURN(TYPE); }
+"struct"		{ RETURN(STRUCT); }
+"constdata"		{ RETURN(CONSTDATA); }
+"unique"		{ RETURN(UNIQUE); }
+"local"		    { RETURN(LOCAL); }
+"switch"		{ RETURN(SWITCH); }
+"extract"		{ RETURN(EXTRACT); }
+"t_union"		{ RETURN(T_UNION); }
+"union"			{ RETURN(UNION); }
+"volatile"		{ RETURN(VOLATILE); }
+"while"			{ RETURN(WHILE); }
+"bool"			{ RETURN(BOOL); }
+"uptr"			{ RETURN(UPTR); }
+"iptr"			{ RETURN(IPTR); }
+"u8"			{ RETURN(U8); }
+"i8"			{ RETURN(I8); }
+"u16"			{ RETURN(U16); }
+"i16"			{ RETURN(I16); }
+"u32"			{ RETURN(U32); }
+"i32"			{ RETURN(I32); }
+"u64"			{ RETURN(U64); }
+"i64"			{ RETURN(I64); }
+"f32"			{ RETURN(F32); }
+"f64"			{ RETURN(F64); }
+"void"			{ RETURN(VOID); }
+"Self"			{ RETURN(SELF); }
+"VarType"		{ RETURN(VARTYPE); }
 
-{L}({L}|{D})*		{ count(); yylval.identifier=strdup(yytext); RETURN(IDENTIFIER); }
+{L}({L}|{D})*		{ yylval.identifier=strdup(yytext); RETURN(IDENTIFIER); }
 
-0[xX]{H}+		{ count(); yylval.uint_constant = strtoll(yytext+2, NULL, 16); RETURN(UINT_CONSTANT); }
-0[oO][0-7]+	    { count(); yylval.uint_constant = strtoll(yytext+2, NULL, 8);  RETURN(UINT_CONSTANT); }
-0[bB][01]+		{ count(); yylval.uint_constant = strtoll(yytext+2, NULL, 2);  RETURN(UINT_CONSTANT); }
-\-{D}+        { count(); yylval.int_constant = -strtoll(yytext+1, NULL, 10); RETURN(INT_CONSTANT); }
-{D}+        { count(); yylval.int_constant = strtoll(yytext, NULL, 10); RETURN(INT_CONSTANT); }
+0[xX]{H}+		{ yylval.uint_constant = strtoll(yytext+2, NULL, 16); RETURN(UINT_CONSTANT); }
+0[oO][0-7]+	    { yylval.uint_constant = strtoll(yytext+2, NULL, 8);  RETURN(UINT_CONSTANT); }
+0[bB][01]+		{ yylval.uint_constant = strtoll(yytext+2, NULL, 2);  RETURN(UINT_CONSTANT); }
+\-{D}+        { yylval.int_constant = -strtoll(yytext+1, NULL, 10); RETURN(INT_CONSTANT); }
+{D}+        { yylval.int_constant = strtoll(yytext, NULL, 10); RETURN(INT_CONSTANT); }
 
 
 '(\\.|[^\\'\n])+'	{
     /*TODO: support wide characters*/
     /*L'(\\.|[^\\'\n])+' { ... }*/
-                     count(); yylval.int_constant = *(yytext+1); RETURN(INT_CONSTANT); }
+                     yylval.int_constant = *(yytext+1); RETURN(INT_CONSTANT); }
 
-{D}*"."{D}+{E}?	    { count(); yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
-{D}+"."{D}*{E}?	    { count(); yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
-0[xX]{H}+{P}	    { count(); yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
-0[xX]{H}*"."{H}+{P} { count(); yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
-0[xX]{H}+"."{H}*{P} { count(); yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
+{D}*"."{D}+{E}?	    { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
+{D}+"."{D}*{E}?	    { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
+0[xX]{H}+{P}	    { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
+0[xX]{H}*"."{H}+{P} { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
+0[xX]{H}+"."{H}*{P} { yylval.float_constant = atof(yytext); RETURN(FLOAT_CONSTANT); }
 
 
-L?\"(\\.|[^\\"\n])*\"	{ count(); yylval.string_literal=strdup(yytext); RETURN(STRING_LITERAL); }
+L?\"(\\.|[^\\"\n])*\"	{ yylval.string_literal=strdup(yytext); RETURN(STRING_LITERAL); }
 
-"..."	{ count(); RETURN(ELLIPSIS); }
-">>"	{ count(); RETURN(RIGHT_OP); }
-"<<"	{ count(); RETURN(LEFT_OP); }
-"->."	{ count(); RETURN(PTR_METHOD_OP); }
-"->"	{ count(); RETURN(PTR_OP); }
-"&&"	{ count(); RETURN(AND_OP); }
-"||"	{ count(); RETURN(OR_OP); }
-"<="	{ count(); RETURN(LE_OP); }
-">="	{ count(); RETURN(GE_OP); }
-"=="	{ count(); RETURN(EQ_OP); }
-"!="	{ count(); RETURN(NE_OP); }
-";"		{ count(); RETURN(';'); }
-("{")	{ count(); RETURN('{'); }
-("}")	{ count(); RETURN('}'); }
-","		{ count(); RETURN(','); }
-":"		{ count(); RETURN(':'); }
-"+="	{ count(); RETURN(ASSIGN_ADDITION); }
-"="		{ count(); RETURN('='); }
-"("		{ count(); RETURN('('); }
-")"		{ count(); RETURN(')'); }
-("[")	{ count(); RETURN('['); }
-("]")	{ count(); RETURN(']'); }
-"$"		{ count(); RETURN('$'); }
-".."	{ count(); RETURN(METHOD_OP); }
-"."		{ count(); RETURN('.'); }
-"!"		{ count(); RETURN('!'); }
-"~"		{ count(); RETURN('~'); }
-"-"		{ count(); RETURN('-'); }
-"+"		{ count(); RETURN('+'); }
-"*"		{ count(); RETURN('*'); }
-"@"		{ count(); RETURN('@'); }
-"&"		{ count(); RETURN('&'); }
-"^"		{ count(); RETURN('^'); }
-"/"		{ count(); RETURN('/'); }
-"%"		{ count(); RETURN('%'); }
-"<"		{ count(); RETURN('<'); }
-">"		{ count(); RETURN('>'); }
-"?"		{ count(); RETURN('?'); }
+"..."	{ RETURN(ELLIPSIS); }
+">>"	{ RETURN(RIGHT_OP); }
+"<<"	{ RETURN(LEFT_OP); }
+"->."	{ RETURN(PTR_METHOD_OP); }
+"->"	{ RETURN(PTR_OP); }
+"&&"	{ RETURN(AND_OP); }
+"||"	{ RETURN(OR_OP); }
+"<="	{ RETURN(LE_OP); }
+">="	{ RETURN(GE_OP); }
+"=="	{ RETURN(EQ_OP); }
+"!="	{ RETURN(NE_OP); }
+";"		{ RETURN(';'); }
+("{")	{ RETURN('{'); }
+("}")	{ RETURN('}'); }
+","		{ RETURN(','); }
+":"		{ RETURN(':'); }
+"+="	{ RETURN(ASSIGN_ADDITION); }
+"="		{ RETURN('='); }
+"("		{ RETURN('('); }
+")"		{ RETURN(')'); }
+("[")	{ RETURN('['); }
+("]")	{ RETURN(']'); }
+".."	{ RETURN(METHOD_OP); }
+"."		{ RETURN('.'); }
+"!"		{ RETURN('!'); }
+"~"		{ RETURN('~'); }
+"-"		{ RETURN('-'); }
+"+"		{ RETURN('+'); }
+"*"		{ RETURN('*'); }
+"@"		{ RETURN('@'); }
+"&"		{ RETURN('&'); }
+"^"		{ RETURN('^'); }
+"/"		{ RETURN('/'); }
+"%"		{ RETURN('%'); }
+"<"		{ RETURN('<'); }
+">"		{ RETURN('>'); }
+"?"		{ RETURN('?'); }
 
 [ \t\v\f]		{ count(); }
 [\n] {
@@ -217,6 +288,8 @@ L?\"(\\.|[^\\"\n])*\"	{ count(); yylval.string_literal=strdup(yytext); RETURN(ST
             real_line_number += 1;
         }
     }
+
+    just_newline = true;
 }
 
 . {
