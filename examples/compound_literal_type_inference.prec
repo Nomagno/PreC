@@ -1,9 +1,9 @@
 c_include "stdio.h"
 
-type struct Vec2 = {
+type struct Vec2 is
     u32 x;
     u32 y;
-} constdata {
+constdata
     Self (&)(Self& self, Self& other, u32 (&)(u32 a, u32 b) op) perComponent = ${
         return <>{
             op(self.x, other.x),
@@ -13,7 +13,7 @@ type struct Vec2 = {
     void (&)(Self& self) print = ${
         printf("(%d, %d)", self.x, self.y);
     };
-};
+
 
 i32 (&)(struct Vec2 x) a;
 

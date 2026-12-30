@@ -1,31 +1,23 @@
-type t_union Animal = {
-    i32 dog;
-    f32 cat;
-} constdata {
-    f32 (&)(Self& self, Self& other) add = ${
+type t_union Animal is
+    i32 dog
+    f32 cat
+constdata
+    f32 (&)(Self& self, Self& other) add = $
         mut f32 retval = 0.0;
 
-        switch(self->tag) of {
-        case extract(cat, self, e): {
-            retval += ^e;
-        }
-        case extract(dog, self, e): {
-            retval += ^e;
-        }
-        }
+        switch self->tag of {
+            case extract(cat, self, e):
+                retval += ^e
+            case extract(dog, self, e):
+                retval += ^e
 
-        switch(other->tag) of {
-        case extract(cat, other, e): {
-            retval += ^e;
-        }
-        case extract(dog, other, e): {
-            retval += ^e;
-        }
-        }
+        switch other->tag of
+            case extract(cat, other, e):
+                retval += ^e
+            case extract(dog, other, e):
+                retval += ^e
 
-        return retval;
-    };
-};
+        return retval
 
 c_include "stdio.h"
 

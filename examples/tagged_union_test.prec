@@ -1,7 +1,7 @@
-type t_union A = {
+type t_union A is
     i32 dog;
     f32 cat;
-};
+
 
 c_include "stdio.h"
 

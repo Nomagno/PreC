@@ -42,13 +42,12 @@ if (tokenhead != tokentail) { \
     } else { \
         if (DEBUG) fprintf(stderr, "%c\n", tokenq[tokenhead]); \
     } \
-    just_newline = false; \
     return tokenq[tokenhead++]; \
 }
 
 #define RETURN_LAYOUT_BLOCK(_token) \
 { \
-    HANDLE_LAYOUT(_token); \
+    HANDLE_LAYOUT(_token, true); \
     lhead += 1; \
     lstack[lhead] = (column << 10) | 999; \
     PUSH_TOKEN(_token); \
@@ -71,22 +70,25 @@ if (tokenhead != tokentail) { \
     else if (DEBUG) fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
 }
 
-#define HANDLE_LAYOUT(_token) \
+#define HANDLE_LAYOUT(_token, _block_start_keyword) \
 { \
     if (_token == '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999) { \
         lhead -= 1; \
-    } else if (just_newline && _token != '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column < (lstack[lhead] >> 10)) { \
+    /*} else if (just_newline && _token != '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column < (lstack[lhead] >> 10)) { \
         PUSH_TOKEN('{'); \
         PUSH_TOKEN('}'); \
         lhead -= 1; \
         CLOSE_SCOPES(_token); \
-    } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column > (lstack[lhead] >> 10)) { \
+    } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column > (lstack[lhead] >> 10)) { \*/ \
+    } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999) { \
+        /*Experiment, 
+            the auto-{} insertion
+            stuff doesn't seem to make much sense in Pretzy, use a semicolon if you need*/ \
         PUSH_TOKEN('{'); \
         lstack[lhead] = column; \
     } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && (column < lstack[lhead])) { \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
-        just_newline = false; \
         if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
         lhead -= 1; \
         CLOSE_SCOPES(_token); \
@@ -94,16 +96,17 @@ if (tokenhead != tokentail) { \
         CLOSE_SCOPES(_token); \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
-        just_newline = false; \
         if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
         lhead -= 1; \
     } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && column == lstack[lhead]) { \
         PUSH_TOKEN(';'); \
-        just_newline = false; \
+    } \
+    if (just_newline && lhead == -1 && column == 0 && !_block_start_keyword) { \
+        PUSH_TOKEN(';'); \
     } \
 }
 
-#define RETURN(_token) { HANDLE_LAYOUT(_token); PUSH_TOKEN(_token); count(); EMIT_TOKEN(); }
+#define RETURN(_token) { HANDLE_LAYOUT(_token, false); PUSH_TOKEN(_token); count(); EMIT_TOKEN(); }
 
 %}
 
@@ -185,6 +188,8 @@ if (tokenhead != tokentail) { \
 "else"			{ RETURN_LAYOUT_BLOCK(ELSE); }
 "$"             { RETURN_LAYOUT_BLOCK('$'); }
 ":"             { RETURN_LAYOUT_BLOCK(':'); }
+"constdata"		{ RETURN_LAYOUT_BLOCK(CONSTDATA); }
+"is"		{ RETURN_LAYOUT_BLOCK(IS); }
 "ifnot"         { RETURN(IFNOT); }
 "labels"         { RETURN(LABELS); }
 "enum"			{ RETURN(ENUM); }
@@ -204,7 +209,6 @@ if (tokenhead != tokentail) { \
 "static"		{ RETURN(STATIC); }
 "type"		{ RETURN(TYPE); }
 "struct"		{ RETURN(STRUCT); }
-"constdata"		{ RETURN(CONSTDATA); }
 "unique"		{ RETURN(UNIQUE); }
 "local"		    { RETURN(LOCAL); }
 "switch"		{ RETURN(SWITCH); }

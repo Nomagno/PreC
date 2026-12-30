@@ -140,7 +140,7 @@
 
 %token INLINE EXTERN STATIC RESTRICT MUT VOLATILE
 %token BOOL UPTR IPTR U8 I8 U16 I16 U32 I32 U64 I64 F32 F64 VOID SELF VARTYPE
-%token EXTRACT STRUCT UNION T_UNION ENUM CONSTDATA UNIQUE LOCAL
+%token EXTRACT STRUCT UNION T_UNION ENUM CONSTDATA IS UNIQUE LOCAL
 %token ELLIPSIS
 %token C_INCLUDE C_DEFINE
 
@@ -601,15 +601,15 @@ parameter_mandatory_name_declaration
 	;
 
 type_definition_basic
-    : TYPE STRUCT IDENTIFIER '=' '{' struct_declaration_list '}'
+    : TYPE STRUCT IDENTIFIER IS '{' struct_declaration_list '}'
         { $$ = DUP_T(TypeDefinition, NewStruct, .name = $3, .struct_decls = $6); }
-    | TYPE UNION IDENTIFIER  '=' '{' struct_declaration_list '}'
+    | TYPE UNION IDENTIFIER  IS '{' struct_declaration_list '}'
         { $$ = DUP_T(TypeDefinition, NewUnion, .name = $3, .struct_decls = $6); }
-    | TYPE T_UNION IDENTIFIER  '=' '{' struct_declaration_list '}'
+    | TYPE T_UNION IDENTIFIER  IS '{' struct_declaration_list '}'
         { $$ = DUP_T(TypeDefinition, NewTUnion, .name = $3, .struct_decls = $6); }
-    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list '}'
+    | TYPE ENUM IDENTIFIER   IS '{' enumerator_list '}'
         { $$ = DUP_T(TypeDefinition, NewEnum, .name = $3, .enum_vals = $6); }
-    | TYPE ENUM IDENTIFIER   '=' '{' enumerator_list ',' '}'
+    | TYPE ENUM IDENTIFIER   IS '{' enumerator_list ',' '}'
         { $$ = DUP_T(TypeDefinition, NewEnum, .name = $3, .enum_vals = $6); }
     ;
 
@@ -618,6 +618,8 @@ type_definition
         { $$ = $1; }
     | type_definition_basic constdata_block ';'
         { $$ = $1; $$->const_data = $2; }
+    | type_definition_basic ';' constdata_block ';'
+        { $$ = $1; $$->const_data = $3; }
     ;
 
 constdata_block

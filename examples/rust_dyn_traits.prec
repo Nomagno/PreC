@@ -35,7 +35,7 @@
 
 #define MAKE_VTABLE_ENTRY(...) GET_TRAIT_METHOD_RETURN_TYPE __VA_ARGS__ (&)(void &) GET_TRAIT_METHOD_NAME __VA_ARGS__;
 
-#define MAKE_TRAIT(_trait) type TRAIT(_trait) = { MAP(MAKE_VTABLE_ENTRY, UNPAREN(METHODS_##_trait)) }; DYN(_trait) constdata { MAKE_DYN_SUGAR(_trait, UNPAREN(METHODS_##_trait)) } __impl__
+#define MAKE_TRAIT(_trait) type TRAIT(_trait) is { MAP(MAKE_VTABLE_ENTRY, UNPAREN(METHODS_##_trait)) }; DYN(_trait) constdata { MAKE_DYN_SUGAR(_trait, UNPAREN(METHODS_##_trait)) } __impl__
 
 #define TRAIT(_name) struct Trait##_name
 
@@ -78,23 +78,22 @@ MAKE_TRAIT(Animal);
 
 
 #define Dog struct Dog
-type Dog = {
-    i32 age;
-} constdata {
+type Dog is
+    i32 age
+constdata
     void (&)(Self& self) speak = ${ printf("Woof\n"); };
     /*Override implementation of getAge*/
     i32 (&)(Self& self) getAge = ${ return self->age*2; };
-    IMPL_TRAIT_ANIMAL(Dog);
-};
+    IMPL_TRAIT_ANIMAL(Dog)
+
 
 #define Cat struct Cat
-type Cat = {
-    i32 age;
-} constdata {
+type Cat is
+    i32 age
+constdata
     void (&)(Self& self) speak = ${ printf("Meow\n"); };
     /*Default implementation of getAge*/
-    IMPL_TRAIT_ANIMAL(Cat);
-};
+    IMPL_TRAIT_ANIMAL(Cat)
 
 void (&)(DYN(Animal) animal) printAnimalInfo = ${
     printf("This animal is %d years old\n", animal..getAge());

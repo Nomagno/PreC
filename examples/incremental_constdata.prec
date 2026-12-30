@@ -1,10 +1,9 @@
-type struct Vec2 = {
-    i32 x; i32 y;
-} constdata {
+type struct Vec2 is
+   i32 x; i32 y;
+constdata
      i32 (&)(void) val = ${
         return 50;
      };
- };
 
 i32 (&)(void) main = ${
     struct Vec2 var;

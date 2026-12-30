@@ -2,10 +2,10 @@ c_include "assert.h"
 c_include "stdlib.h"
 c_include "stdio.h"
 
-type enum a = {
+type enum a is {
     a, b ,c
-} constdata {
-    u8& (&)(Self& x) toString = ${
+constdata
+    u8& (&)(Self& x) toString = $
         if (x == NULL) then {
             return NULL;
         }
@@ -15,8 +15,6 @@ type enum a = {
         case c: { return "b"; }
         default: { assert(!"PANIC: Unknown constant for enum"); }
         }
-    };
-};
 
 i32 (&)(void) main = ${
     enum a var = a;

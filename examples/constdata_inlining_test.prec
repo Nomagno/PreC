@@ -1,12 +1,10 @@
-type struct B = {
-    i32 a;
-};
+type struct B is
+    i32 a
 
-type struct A = {
-    struct B x;
-} constdata {
-    i32 y = 5;
-};
+type struct A is
+    struct B x
+constdata
+    i32 y = 5
 
 #define A <struct A>{0}
 

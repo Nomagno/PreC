@@ -2,8 +2,10 @@
 // it could be that we are defining constdata over an empty struct,
 // or this can be used to add constdata to a struct only available from a C library
 // as well
-struct A constdata {
+struct A
+constdata
     i32 k = 0;
-} __impl__;
+
+ __impl__;
 
 i32 n = <struct A>{0}.k;

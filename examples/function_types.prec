@@ -2,15 +2,14 @@ c_include "stdio.h"
 //Some tests for complex types and struct auto-dereference
 // Prints "n,30" for all values of n from 0 to 19
 
-type struct A = {
+type struct A is
     i32 x;
     Self mut& (&)(Self mut& self, i32 val) add_dynamic;
-} constdata {
+constdata
     Self mut& (&)(Self mut& self, i32 val) add = ${
         self->x += val;
         return self;
     };
-};
 
 i32 (&)(void) main;
 

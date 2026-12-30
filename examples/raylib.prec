@@ -38,21 +38,20 @@ Vector2 constdata {
 //----------------------------------------------------------------------------------
 // Types and Structures Definition
 //----------------------------------------------------------------------------------
-type struct EnvItem = {
+type struct EnvItem is
     Rectangle rect;
     i32 blocking;
     Color color;
-};
+
 #define EnvItem struct EnvItem
 
 
-type struct Player = {
+type struct Player is
     Vector2 position;
     f32 speed;
     bool canJump;
-} constdata {
-    void (&)(Self mut& player, EnvItem mut& envItems, i32 envItemsLength, f32 delta) update =
-    ${
+constdata
+    void (&)(Self mut& player, EnvItem mut& envItems, i32 envItemsLength, f32 delta) update = $
         if (IsKeyDown(KEY_LEFT)) then { player->position.x += 0-(PLAYER_HOR_SPD*delta); }
         if (IsKeyDown(KEY_RIGHT)) then { player->position.x += PLAYER_HOR_SPD*delta; }
         if (IsKeyDown(KEY_SPACE) && player->canJump)
@@ -80,14 +79,13 @@ type struct Player = {
         }
 
         if (!hitObstacle)
-        then {
+        then
             player->position.y += player->speed*delta;
             player->speed += G*delta;
             player->canJump = false;
-        }
-        else { player->canJump = true; }
-    };
-};
+        else
+            player->canJump = true;
+
 #define Player struct Player
 
 //----------------------------------------------------------------------------------
