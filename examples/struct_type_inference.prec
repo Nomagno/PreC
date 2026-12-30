@@ -6,20 +6,22 @@ i32 (&)(void) main = $
     constdata
         i32 k = 5
     ;
-
+ 
     type struct A is
         struct B var
     ;
-
+ 
     struct A var
-    var.var.k;
+    var.var.k
 
     tuple(tuple(i32)) var2
 
     switch 0 of
-        case var2.k: {}
-        case var2._0.k: {}
+        case var2.k: { }
+        case var2._0.k: { }
 
     var2.k
     var2._0
     var2._0.k
+
+;
