@@ -8,22 +8,20 @@ constdata
     u8& (&)(Self& x) toString = $
         if (x == NULL)
         then
-            return NULL;
+            return NULL
 
         switch (^x) of
             case a:
-                return "a";
+                return "a"
             case b:
-                return "b";
+                return "b"
             case c:
-                return "b";
+                return "b"
             default:
-                assert(!"PANIC: Unknown constant for enum");
+                assert(!"PANIC: Unknown constant for enum")
 
 
 i32 (&)(void) main = $
-    enum a var = a;
-    printf("Value: %s\n", var..toString());
+    enum a var = a
+    printf("Value: %s\n", var..toString())
 
-
-;

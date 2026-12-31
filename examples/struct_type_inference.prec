@@ -5,11 +5,9 @@ i32 (&)(void) main = $
         i32 x
     constdata
         i32 k = 5
-    ;
  
     type struct A is
         struct B var
-    ;
  
     struct A var
     var.var.k
@@ -23,5 +21,3 @@ i32 (&)(void) main = $
     var2.k
     var2._0
     var2._0.k
-
-;

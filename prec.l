@@ -32,7 +32,7 @@ bool just_newline = false;
 #define TOKENQ_SIZE 4096
 #define PUSH_TOKEN(_token) { tokenq[tokentail] = _token; tokentail += 1; }
 
-#define DEBUG false
+#define DEBUG true
 
 #define EMIT_TOKEN() \
 if (tokenhead != tokentail) { \
@@ -45,66 +45,75 @@ if (tokenhead != tokentail) { \
     return tokenq[tokenhead++]; \
 }
 
-#define RETURN_LAYOUT_BLOCK(_token) \
+#define RETURN_LAYOUT_BLOCK(_token, _expects_semicolon) \
 { \
     HANDLE_LAYOUT(_token, true); \
     lhead += 1; \
-    lstack[lhead] = (column << 10) | 999; \
+    lstack[lhead] = (column << 2) | ((_expects_semicolon+0)<<1) | 1; \
     PUSH_TOKEN(_token); \
     count(); \
     EMIT_TOKEN(); \
 }
 
-#define EXTRACT_INDENT_MASK(_x) ((((_x)&0x3FF) == 999) ? ((_x) >> 10) : (_x))
+#define IS_INITIAL(_x) ((_x) & 0x1)
+
+#define EXPECTS_SEMICOLON(_x) ((_x) & 0x2)
+
+#define EXTRACT_INDENT(_x) ((_x) >> 2)
 
 #define CLOSE_SCOPES(_token) \
 { \
     while (lhead >= 0 && \
-            (column < EXTRACT_INDENT_MASK(lstack[lhead]))) { \
+            (column < EXTRACT_INDENT(lstack[lhead]))) { \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
-        if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        if (EXPECTS_SEMICOLON(lstack[lhead])) \
+            PUSH_TOKEN(';'); \
         lhead -= 1; \
+        if (DEBUG) fprintf(stderr, "CLOSING %d, SEMICOLON %d\n", EXTRACT_INDENT(lstack[lhead+1]), EXPECTS_SEMICOLON(lstack[lhead+1])); \
     } \
-    if (DEBUG && lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT_MASK(lstack[lhead]), column); \
+    if (DEBUG && lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT(lstack[lhead]), column); \
     else if (DEBUG) fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
 }
 
 #define HANDLE_LAYOUT(_token, _block_start_keyword) \
-{ \
-    if (_token == '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999) { \
+if (lhead >= 0) { \
+    if (IS_INITIAL(lstack[lhead]) && _token == '{') { \
         lhead -= 1; \
-    /*} else if (just_newline && _token != '{' && lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column < (lstack[lhead] >> 10)) { \
+    /*} else if (just_newline && _token != '{' 0 && IS_INITIAL(lstack[lhead]) && column < EXTRACT_INDENT(lstack[lhead])) { \
         PUSH_TOKEN('{'); \
         PUSH_TOKEN('}'); \
         lhead -= 1; \
         CLOSE_SCOPES(_token); \
-    } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999 && column > (lstack[lhead] >> 10)) { \*/ \
-    } else if (lhead >= 0 && (lstack[lhead]&0x3FF) == 999) { \
+    } else if (IS_INITIAL(lstack[lhead]) && column > EXTRACT_INDENT(lstack[lhead]) { \*/ \
+    } else if (IS_INITIAL(lstack[lhead])) { \
         /*Experiment, 
             the auto-{} insertion
             stuff doesn't seem to make much sense in Pretzy, use a semicolon if you need*/ \
         PUSH_TOKEN('{'); \
-        lstack[lhead] = column; \
-    } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && (column < lstack[lhead])) { \
+        lstack[lhead] = EXPECTS_SEMICOLON(lstack[lhead]); /*Only preserve 'expects semicolon'*/ \
+        lstack[lhead] = (column << 2) | lstack[lhead]; \
+    } else if (just_newline && column < EXTRACT_INDENT(lstack[lhead])) { \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
-        if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
+        if (EXPECTS_SEMICOLON(lstack[lhead])) \
+            PUSH_TOKEN(';'); \
         lhead -= 1; \
+        if (DEBUG) fprintf(stderr, "CLOSING %d, SEMICOLON %d\n", EXTRACT_INDENT(lstack[lhead+1]), EXPECTS_SEMICOLON(lstack[lhead+1])); \
         CLOSE_SCOPES(_token); \
-    } else if (_token == ELSE && lhead >= 0 && (lstack[lhead]&0x3FF) != 999) { \
+    } else if (_token == ELSE) { \
         CLOSE_SCOPES(_token); \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
-        if (DEBUG) fprintf(stderr, "CLOSING %d\n", lstack[lhead]); \
         lhead -= 1; \
-    } else if (just_newline && lhead >= 0 && (lstack[lhead]&0x3FF) != 999 && column == lstack[lhead]) { \
+        if (DEBUG) fprintf(stderr, "ELSE CLOSING %d\n", EXTRACT_INDENT(lstack[lhead+1])); \
+    } else if (just_newline && column == EXTRACT_INDENT(lstack[lhead])) { \
         PUSH_TOKEN(';'); \
     } \
-    if (just_newline && lhead == -1 && column == 0 && !_block_start_keyword) { \
-        PUSH_TOKEN(';'); \
-    } \
-}
+} \
+if (just_newline && lhead == -1 && column == 0 && !_block_start_keyword) { \
+    PUSH_TOKEN(';'); \
+} \
 
 #define RETURN(_token) { HANDLE_LAYOUT(_token, false); PUSH_TOKEN(_token); count(); EMIT_TOKEN(); }
 
@@ -182,14 +191,14 @@ if (tokenhead != tokentail) { \
 "mut"			{ RETURN(MUT); }
 "continue"		{ RETURN(CONTINUE); }
 "default"		{ RETURN(DEFAULT); }
-"do"			{ RETURN_LAYOUT_BLOCK(DO); }
-"then"			{ RETURN_LAYOUT_BLOCK(THEN); }
-"of"			{ RETURN_LAYOUT_BLOCK(OF); }
-"else"			{ RETURN_LAYOUT_BLOCK(ELSE); }
-"$"             { RETURN_LAYOUT_BLOCK('$'); }
-":"             { RETURN_LAYOUT_BLOCK(':'); }
-"constdata"		{ RETURN_LAYOUT_BLOCK(CONSTDATA); }
-"is"		{ RETURN_LAYOUT_BLOCK(IS); }
+"do"			{ RETURN_LAYOUT_BLOCK(DO, false); }
+"then"			{ RETURN_LAYOUT_BLOCK(THEN, false); }
+"of"			{ RETURN_LAYOUT_BLOCK(OF, false); }
+"else"			{ RETURN_LAYOUT_BLOCK(ELSE, false); }
+"$"             { RETURN_LAYOUT_BLOCK('$', true); }
+":"             { RETURN_LAYOUT_BLOCK(':', false); }
+"constdata"		{ RETURN_LAYOUT_BLOCK(CONSTDATA, true); }
+"is"		    { RETURN_LAYOUT_BLOCK(IS, true); }
 "ifnot"         { RETURN(IFNOT); }
 "labels"         { RETURN(LABELS); }
 "enum"			{ RETURN(ENUM); }
@@ -308,6 +317,12 @@ L?\"(\\.|[^\\"\n])*\"	{ yylval.string_literal=strdup(yytext); RETURN(STRING_LITE
 
     just_newline = true;
 }
+
+<<EOF>>  {
+            PUSH_TOKEN(';');
+            EMIT_TOKEN();
+            yyterminate();
+         }
 
 . {
     fprintf(stderr, "UNMATCHED: '%s' (%d)\n", yytext, yyleng);

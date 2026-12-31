@@ -17,6 +17,5 @@ $
         if 5 then return 4 else return 50
     else return 5
 
-;
 // Different global variable
-i32 a = 0;
+i32 a = 0
