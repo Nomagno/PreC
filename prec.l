@@ -10,6 +10,9 @@ P                       ([Pp][+-]?{D}+)
 %{
 #include <stdio.h>
 #include <stdbool.h>
+#include <assert.h>
+
+#define LEX_DEBUG false
 
 // Relative path from the build/ directory
 #include "../helpers/prec_ast.h"
@@ -29,18 +32,18 @@ int real_line_number = -1;
 
 bool just_newline = false;
 
+bool reached_eof = false;
+
 #define TOKENQ_SIZE 4096
 #define PUSH_TOKEN(_token) { tokenq[tokentail] = _token; tokentail += 1; }
 
-#define DEBUG true
-
 #define EMIT_TOKEN() \
-if (tokenhead != tokentail) { \
+if (tokenhead < tokentail) { \
     just_newline = false; \
     if (tokentail - tokenhead == 1) { \
-        if (DEBUG) fprintf(stderr, "%s\n", yytext); \
+        if (LEX_DEBUG) fprintf(stderr, "%s\n", yytext); \
     } else { \
-        if (DEBUG) fprintf(stderr, "%c\n", tokenq[tokenhead]); \
+        if (LEX_DEBUG) fprintf(stderr, "%c\n", tokenq[tokenhead]); \
     } \
     return tokenq[tokenhead++]; \
 }
@@ -70,10 +73,10 @@ if (tokenhead != tokentail) { \
         if (EXPECTS_SEMICOLON(lstack[lhead])) \
             PUSH_TOKEN(';'); \
         lhead -= 1; \
-        if (DEBUG) fprintf(stderr, "CLOSING %d, SEMICOLON %d\n", EXTRACT_INDENT(lstack[lhead+1]), EXPECTS_SEMICOLON(lstack[lhead+1])); \
+        if (LEX_DEBUG) fprintf(stderr, "CLOSING %d, SEMICOLON %d\n", EXTRACT_INDENT(lstack[lhead+1]), EXPECTS_SEMICOLON(lstack[lhead+1])); \
     } \
-    if (DEBUG && lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT(lstack[lhead]), column); \
-    else if (DEBUG) fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
+    if (LEX_DEBUG && lhead >= 0) fprintf(stderr, "STOPPED AT %d, CURRENT INDENT %d\n", EXTRACT_INDENT(lstack[lhead]), column); \
+    else if (LEX_DEBUG) fprintf(stderr, "STOPPED AT TOP LEVEL, CURRENT INDENT %d\n", column); \
 }
 
 #define HANDLE_LAYOUT(_token, _block_start_keyword) \
@@ -99,14 +102,14 @@ if (lhead >= 0) { \
         if (EXPECTS_SEMICOLON(lstack[lhead])) \
             PUSH_TOKEN(';'); \
         lhead -= 1; \
-        if (DEBUG) fprintf(stderr, "CLOSING %d, SEMICOLON %d\n", EXTRACT_INDENT(lstack[lhead+1]), EXPECTS_SEMICOLON(lstack[lhead+1])); \
+        if (LEX_DEBUG) fprintf(stderr, "CLOSING %d, SEMICOLON %d\n", EXTRACT_INDENT(lstack[lhead+1]), EXPECTS_SEMICOLON(lstack[lhead+1])); \
         CLOSE_SCOPES(_token); \
     } else if (_token == ELSE) { \
         CLOSE_SCOPES(_token); \
         PUSH_TOKEN(';'); \
         PUSH_TOKEN('}'); \
         lhead -= 1; \
-        if (DEBUG) fprintf(stderr, "ELSE CLOSING %d\n", EXTRACT_INDENT(lstack[lhead+1])); \
+        if (LEX_DEBUG) fprintf(stderr, "ELSE CLOSING %d\n", EXTRACT_INDENT(lstack[lhead+1])); \
     } else if (just_newline && column == EXTRACT_INDENT(lstack[lhead])) { \
         PUSH_TOKEN(';'); \
     } \
@@ -319,9 +322,13 @@ L?\"(\\.|[^\\"\n])*\"	{ yylval.string_literal=strdup(yytext); RETURN(STRING_LITE
 }
 
 <<EOF>>  {
-            PUSH_TOKEN(';');
-            EMIT_TOKEN();
-            yyterminate();
+            if (!reached_eof) {
+                reached_eof = true;
+                PUSH_TOKEN(';');
+                EMIT_TOKEN();
+            }
+
+            return 0;
          }
 
 . {
