@@ -324,8 +324,9 @@ L?\"(\\.|[^\\"\n])*\"	{ yylval.string_literal=strdup(yytext); RETURN(STRING_LITE
 <<EOF>>  {
             if (!reached_eof) {
                 reached_eof = true;
-                PUSH_TOKEN(';');
-                EMIT_TOKEN();
+                column = 0;
+                just_newline = true;
+                RETURN(';');
             }
 
             return 0;
