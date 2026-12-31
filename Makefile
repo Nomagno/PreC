@@ -1,25 +1,25 @@
 .PHONY: main install clean
-main: build/prec_internal
+main: build/pzc_internal
 
 install: main
-	cp precc.sh ~/.local/bin/precc
-	sed -i "s/^transpiler_code='REPLACE ME'/transpiler_code='REPLACED'/" ~/.local/bin/precc
-	chmod +x ~/.local/bin/precc
+	cp pzcc.sh ~/.local/bin/pzcc
+	sed -i "s/^transpiler_code='REPLACE ME'/transpiler_code='REPLACED'/" ~/.local/bin/pzcc
+	chmod +x ~/.local/bin/pzcc
 
-	cp build/prec_internal ~/.local/bin/prec_internal
-	chmod +x ~/.local/bin/prec_internal
+	cp build/pzc_internal ~/.local/bin/pzc_internal
+	chmod +x ~/.local/bin/pzc_internal
 
-	echo "preCC installed to ~/.local/bin/precc, with auxiliary file ~/.local/bin/prec_internal"
+	echo "pzCC installed to ~/.local/bin/pzcc, with auxiliary file ~/.local/bin/pzc_internal"
 
 clean:
-	rm -rf *.prec.c *.preh.h a.out a.out \
-	examples/*.prec.c examples/*.preh.h examples/a.out \
+	rm -rf *.pzc.c *.preh.h a.out a.out \
+	examples/*.pzc.c examples/*.preh.h examples/a.out \
 	build/ 
 
 
-build/prec_internal: prec_main.c build/prec.tab.c build/prec.tab.h build/lex.yy.c helpers/*.c helpers/*.h
+build/pzc_internal: prec_main.c build/prec.tab.c build/prec.tab.h build/lex.yy.c helpers/*.c helpers/*.h
 	mkdir -p build/
-	$(CC) -g -Wall -Wenum-conversion -Wswitch-enum -L. prec_main.c helpers/*.c build/lex.yy.c build/prec.tab.c -lfl -o build/prec_internal
+	$(CC) -g -Wall -Wenum-conversion -Wswitch-enum -L. prec_main.c helpers/*.c build/lex.yy.c build/prec.tab.c -lfl -o build/pzc_internal
 
 build/prec.tab.c build/prec.tab.h: prec.y
 	mkdir -p build/
