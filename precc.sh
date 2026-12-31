@@ -23,13 +23,13 @@ error_handling() {
 
 transpile() {
     if [ "$transpiler_code" = 'REPLACE ME' ]; then
-        transpiler=./build/prec_internal
+        transpiler=./build/pzc_internal
     else
-        transpiler=prec_internal
+        transpiler=pzc_internal
     fi
 
     if ! command -v "$transpiler" >/dev/null 2>&1; then
-        echo "$transpiler: not found, revise your PreC source directory or PATH (might have to run 'make' or 'make install')"
+        echo "$transpiler: not found, revise your Pretzy source directory or PATH (might have to run 'make' or 'make install')"
         exit 1;
     fi
 
@@ -74,13 +74,13 @@ else
     c_preprocessor=$CPP
 fi
 
-if [ "$1" = "-prec_custom_cc" ]; then
+if [ "$1" = "-pzc_custom_cc" ]; then
     c_compiler=$2
     shift
     shift
 fi
 
-if [ "$1" = "-prec_custom_cpp" ]; then
+if [ "$1" = "-pzc_custom_cpp" ]; then
     c_preprocessor=$2
     shift
     shift
@@ -114,11 +114,11 @@ process() {
 
 for i in "$@"; do
     case "$i" in
-      *.prec)
+      *.pzc)
         ext=c
         process
         ;;
-      *.preh)
+      *.pzh)
         ext=h
         process
         ;;
@@ -136,10 +136,10 @@ fi
 if [ $fsyntax_only_flag = TRUE ] || [ $transpile_flag = FALSE ]; then
     for i in $args; do
         case "$i" in
-          \'*.prec.c\')
+          \'*.pzc.c\')
             eval "rm -f -- $i"
             ;;
-          \'*.preh.h\')
+          \'*.pzh.h\')
             eval "rm -f -- $i"
             ;;
           *)
