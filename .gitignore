@@ -1,5 +1,7 @@
 *.prec.c
 *.preh.h
+*.pzc.c
+*.pzh.h
 a.out
 *.o
 examples/a.out
