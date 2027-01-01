@@ -3769,6 +3769,7 @@ void t_statement(struct Statement *stat) {
                 t_statement(stat->i->while_dowhile_stat.stat);
                 global_indent_level -= 1;
             }
+            set_src(stat->source_line);
             tabs();
             p("while (");
             t_expr(stat->i->while_dowhile_stat.expr, NULL);
