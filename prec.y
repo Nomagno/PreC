@@ -160,7 +160,7 @@
 %left AS
 %right '&' '^' '!' '~' NOT
 
-%token CASE DEFAULT IF THEN OF ELSE SWITCH WHILE DO FOR GOTO LOOP CONTINUE BREAK FALL RETURN IFNOT LABELS
+%token CASE DEFAULT IF THEN ELSE SWITCH WHILE DO FOR GOTO LOOP CONTINUE BREAK FALL RETURN IFNOT LABELS
 
 %start top_level
 
@@ -170,11 +170,6 @@
 then_keyword
     : THEN
     | ';' THEN
-    ;
-
-of_keyword
-    : OF
-    | ';' OF
     ;
 
 numeric_expression
@@ -791,7 +786,7 @@ selection_statement
 	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .decl = $2, .clause = $4, .action_true = $6, .action_false = $8 }); }
 	| IF expression then_keyword compound_statement ELSE compound_statement
 	    { $$ = DUP_T(SelectionStatement, IfElse, .if_else = { .clause = $2, .action_true = $4, .action_false = $6 }); }
-	| SWITCH declaration of_keyword switch_statement_body
+	| SWITCH declaration then_keyword switch_statement_body
 	    { $$ =
 	        DUP_T(SelectionStatement, Switch,
 	            .switch_stat = {
@@ -800,9 +795,9 @@ selection_statement
 	            }
 	        );
 	     }
-	| SWITCH declaration ';' expression of_keyword switch_statement_body
+	| SWITCH declaration ';' expression then_keyword switch_statement_body
 	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .decl = $2, .clause = $4, .block = DUP_T(Statement, Block, .b = $6)}); }
-	| SWITCH expression of_keyword switch_statement_body
+	| SWITCH expression then_keyword switch_statement_body
 	    { $$ = DUP_T(SelectionStatement, Switch, .switch_stat = { .clause = $2, .block = DUP_T(Statement, Block, .b = $4)}); }
 	;
 

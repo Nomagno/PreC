@@ -10,7 +10,7 @@ constdata
         then
             return NULL
 
-        switch (^x) of
+        switch (^x) then
             case a:
                 return "a"
             case b:

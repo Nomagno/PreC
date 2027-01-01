@@ -196,7 +196,6 @@ if (just_newline && lhead == -1 && column == 0 && !_block_start_keyword) { \
 "default"		{ RETURN(DEFAULT); }
 "do"			{ RETURN_LAYOUT_BLOCK(DO, false); }
 "then"			{ RETURN_LAYOUT_BLOCK(THEN, false); }
-"of"			{ RETURN_LAYOUT_BLOCK(OF, false); }
 "else"			{ RETURN_LAYOUT_BLOCK(ELSE, false); }
 "$"             { RETURN_LAYOUT_BLOCK('$', true); }
 ":"             { RETURN_LAYOUT_BLOCK(':', false); }
